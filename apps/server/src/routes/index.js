@@ -11,6 +11,23 @@ import { getPublishedRole, getPublishedRolePath, listPublishedRoles } from '../m
 import { careerGoalSelectionSchema } from '../modules/career-goals/career-goal.schemas.js';
 import { getCurrentCareerGoal, saveCareerGoal } from '../modules/career-goals/career-goal.service.js';
 
+import {
+  getCurrentRoadmap,
+  createCurrentRoadmap,
+  getRoadmapTree,
+  listRoadmapVersions,
+  startRoadmapNode,
+  submitRoadmapNodeEvidence,
+  completeRoadmapNode,
+} from '../modules/roadmaps/roadmap.service.js';
+import {
+  roadmapIdSchema,
+  roadmapNodeIdSchema,
+  roadmapStartSchema,
+  roadmapEvidenceSchema,
+  roadmapCompleteSchema,
+} from '../modules/roadmaps/roadmap.schemas.js';
+
 export const apiRouter = Router();
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 const ok = (data) => ({ data });
@@ -107,3 +124,51 @@ apiRouter.put('/career-goals/current', requireAuth, asyncRoute(async (req, res) 
   const goal = await saveCareerGoal(req.talentBridgeUser, validated);
   res.json(ok({ goal }));
 }));
+
+// Phase 3: owner-scoped, version-pinned roadmap tree and node lifecycle.
+apiRouter.get('/roadmaps/current', requireAuth, asyncRoute(async (req, res) => {
+  const result = await getCurrentRoadmap(req.talentBridgeUser);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/roadmaps/current', requireAuth, asyncRoute(async (req, res) => {
+  const result = await createCurrentRoadmap(req.talentBridgeUser);
+  res.status(result.created ? 201 : 200).json(ok(result));
+}));
+
+apiRouter.get('/roadmaps/:roadmapId/tree', requireAuth, asyncRoute(async (req, res) => {
+  const roadmapId = roadmapIdSchema.parse(req.params.roadmapId);
+  const result = await getRoadmapTree(req.talentBridgeUser, roadmapId);
+  res.json(ok(result));
+}));
+
+apiRouter.get('/roadmaps/:roadmapId/versions', requireAuth, asyncRoute(async (req, res) => {
+  const roadmapId = roadmapIdSchema.parse(req.params.roadmapId);
+  const result = await listRoadmapVersions(req.talentBridgeUser, roadmapId);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/roadmaps/:roadmapId/nodes/:nodeId/start', requireAuth, asyncRoute(async (req, res) => {
+  const roadmapId = roadmapIdSchema.parse(req.params.roadmapId);
+  const nodeId = roadmapNodeIdSchema.parse(req.params.nodeId);
+  const input = roadmapStartSchema.parse(req.body);
+  const result = await startRoadmapNode(req.talentBridgeUser, roadmapId, nodeId, input);
+  res.status(result.alreadyProcessed ? 200 : 202).json(ok(result));
+}));
+
+apiRouter.post('/roadmaps/:roadmapId/nodes/:nodeId/evidence', requireAuth, asyncRoute(async (req, res) => {
+  const roadmapId = roadmapIdSchema.parse(req.params.roadmapId);
+  const nodeId = roadmapNodeIdSchema.parse(req.params.nodeId);
+  const input = roadmapEvidenceSchema.parse(req.body);
+  const result = await submitRoadmapNodeEvidence(req.talentBridgeUser, roadmapId, nodeId, input);
+  res.status(result.alreadyProcessed ? 200 : 201).json(ok(result));
+}));
+
+apiRouter.post('/roadmaps/:roadmapId/nodes/:nodeId/complete', requireAuth, asyncRoute(async (req, res) => {
+  const roadmapId = roadmapIdSchema.parse(req.params.roadmapId);
+  const nodeId = roadmapNodeIdSchema.parse(req.params.nodeId);
+  const input = roadmapCompleteSchema.parse(req.body);
+  const result = await completeRoadmapNode(req.talentBridgeUser, roadmapId, nodeId, input);
+  res.status(result.alreadyProcessed ? 200 : 202).json(ok(result));
+}));
+

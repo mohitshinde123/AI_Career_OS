@@ -18,11 +18,10 @@ const skillSchema = new mongoose.Schema({
   sourceReferences: { type: [skillSourceSchema], default: [] },
 }, { timestamps: true, strict: 'throw', versionKey: 'recordVersion' });
 
-skillSchema.pre('validate', function enforcePublishedSkillGovernance(next) {
+skillSchema.pre('validate', function enforcePublishedSkillGovernance() {
   if (this.lifecycle === 'published' && !this.sourceReferences?.length) {
-    return next(new Error('A published skill requires at least one source reference.'));
+    throw new Error('A published skill requires at least one source reference.');
   }
-  return next();
 });
 
 skillSchema.index({ lifecycle: 1, category: 1, name: 1 });

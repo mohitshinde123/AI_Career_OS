@@ -1,55 +1,141 @@
-# TalentBridge — Phase 1 MERN source
+# TalentBridge — MERN Career Platform
 
-This source package contains the Phase 1 foundation using React, JavaScript, Node.js, Express, MongoDB and Clerk.
+TalentBridge is a JavaScript-based career platform built with React, Node.js, Express, MongoDB Atlas and Clerk authentication. The repository includes the Phase 1 foundation, Phase 2 career discovery and Marketplace, the application for the published Full Stack Developer (Global) v1 curriculum/roadmap, and the candidate roadmap lifecycle. Published catalogue and curriculum records remain in MongoDB Atlas; the ZIP does not contain database records or a reconstructed curriculum seed.
 
-## Phase 1 implementation update
+## Current implementation status
 
-This update applies the supplied Figma PDF reference to the Landing Page and member Dashboard desktop/mobile views. It also fixes Clerk + React Router nested sign-in/sign-up routes.
+- Authentication, onboarding, profile, Marketplace and published role-path discovery are implemented.
+- Full Stack Developer (Global) role path v1 and roadmap graph v1 are published (23 skills, 23 role requirements, 27 roadmap nodes and 53 edges).
+- Roadmap activity start, evidence submission, completion, persistence and analytics services are implemented.
+- The approved seven-stage server-authoritative progression gate is implemented for Full Stack Developer (Global) v1.
+- Some candidate lifecycle acceptance, live database verification and production operations checks remain open. See `docs/PROJECT_STATUS.md`, `docs/CURRENT_BLOCKERS.md` and `docs/STAGE_PROGRESSION_GATING.md`.
 
-See `docs/PHASE1_FIGMA_IMPLEMENTATION_STATUS.md` for the exact scope, files changed, design-source limitations, and validation status.
+Do not treat a successful local build as production certification. Real Clerk, MongoDB, security, privacy, backup/restore, monitoring and deployment checks are still required.
 
-Authentication, onboarding and profile visual layouts are not declared complete: the supplied Figma export has no dedicated authentication or profile frames and includes only Onboarding Step 2 of 4. Those screens are retained pending complete approved references and field contracts.
+## Technology
+
+- Frontend: React, JavaScript, Vite, React Router, Clerk React
+- Backend: Node.js, Express, Clerk Express, Mongoose
+- Database: MongoDB Atlas
+- Shared contracts: JavaScript workspace package
+- Roadmap visualization: React Flow
 
 ## Requirements
 
-- Node.js 20.19 or newer (the project package requires it)
+- Node.js 20.19 or newer
 - npm
 - A Clerk development application
-- A MongoDB development database (local MongoDB or Atlas)
+- A MongoDB Atlas development database
 
-## Setup
+## Local setup (Windows PowerShell)
 
-1. Copy `.env.example` to `.env` in the project root.
-2. Set the Clerk publishable key and secret key using your own development application.
-3. Set `MONGODB_URI` to your own development database.
-4. Keep the frontend origin and API URL consistent with the Vite host, for example:
+1. Copy the environment template:
 
-```dotenv
-CLIENT_ORIGIN=http://127.0.0.1:5173
-VITE_API_BASE_URL=http://127.0.0.1:4000/api/v1
-```
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-5. Install dependencies and run the application from the project root:
+2. Edit `.env` and replace the example values:
+   - `MONGODB_URI`: your development MongoDB Atlas connection string.
+   - `CLERK_SECRET_KEY`: your Clerk development secret key.
+   - `CLERK_PUBLISHABLE_KEY` and `VITE_CLERK_PUBLISHABLE_KEY`: your Clerk development publishable key.
+   - Keep `CLIENT_ORIGIN` and `VITE_API_BASE_URL` set to the local URLs unless you intentionally change the Vite/API ports.
+
+3. Install the exact locked dependencies:
+
+   ```powershell
+   npm ci
+   ```
+
+4. Run the client and API:
+
+   ```powershell
+   npm run dev
+   ```
+
+5. Open `http://localhost:5173`.
+
+The Vite client runs on port 5173 and the Express API runs on port 4000 by default.
+
+## Checks
+
+Run from the repository root:
 
 ```powershell
-npm install
-npm run dev
-```
-
-6. Run available checks:
-
-```powershell
-npm run check:server
+npm run check
 npm test
 npm run build
 ```
 
-The package intentionally contains no `.env`, credentials, `node_modules`, or user data. Do not commit real secrets.
+The root test command runs the server unit tests. Database integration tests are separate and require explicit isolated test database configuration. They cover CareerGoal create/select/history and roadmap activity/evidence/completion behavior.
 
-## Figma references
+## Roadmap lifecycle integration test (optional)
 
-`design-references/` contains crops of the user-supplied `Startup_prototype (1).pdf` for visual review. These images are documentation references; the application does not use screen captures as page backgrounds.
+The integration test writes temporary records and deletes only records carrying its unique test-run marker. It must use a dedicated disposable database named exactly `test`, never your development or production database.
 
-## Current review gate
+Add these values to your local `.env` only after creating the isolated test database:
 
-Only Phase 1 is in scope. Do not start Phase 2 until Phase 1's missing visual references are supplied, the frontend is built and run, real Clerk/MongoDB flows are tested, and the user approves the result.
+```dotenv
+TB_TEST_MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>/test?retryWrites=true&w=majority
+```
+
+Then, in PowerShell:
+
+```powershell
+$env:TB_EXPECTED_DB_NAME = "test"
+$env:TB_ALLOW_DEV_DB_LIFECYCLE_TESTS = "YES_I_ACCEPT_SCOPED_WRITES"
+npm run test:lifecycle:dev --workspace apps/server
+```
+
+The test verifies the connected database name before creating fixtures. Do not paste or commit connection strings, keys or credentials.
+
+## Published roadmap audit (read-only)
+
+The read-only audit checks the persisted Full Stack Developer Global v1 roadmap nodes. It requires `TB_TEST_MONGODB_URI` to target the isolated database named `test`:
+
+```powershell
+$env:TALENTBRIDGE_EXPECTED_DB_NAME = "test"
+node .\verify-published-nodes.mjs
+```
+
+It prints node IDs only; it does not modify database records.
+
+## Repository structure
+
+```text
+TalentBridge/
+├── apps/
+│   ├── client/              # React + Vite application
+│   └── server/              # Express API, models, services and tests
+├── packages/
+│   └── contracts/           # Shared JavaScript contracts and roadmap stage IDs
+├── docs/                    # Architecture, acceptance, status and release docs
+├── design-references/       # User-supplied design reference images
+├── .env.example
+├── .gitignore
+├── package.json
+└── package-lock.json
+```
+
+## Important project rules
+
+- Do not edit the approved Full Stack Developer Global v1 curriculum or roadmap graph as part of routine lifecycle work.
+- Do not reset or delete existing learner progress, evidence, milestones or progress events.
+- Existing in-progress activities remain accessible when stage gating is recalculated.
+- Stage N opens only after every activity in Stage N−1 is explicitly `completed`.
+- Node-level prerequisite rules remain in force.
+- Do not run content import/publication scripts against production.
+- Keep secrets in `.env`; never commit `.env`.
+
+## Documentation
+
+Start with:
+- `docs/PROJECT_STATUS.md`
+- `docs/CURRENT_STATE.md`
+- `docs/CURRENT_BLOCKERS.md`
+- `docs/NEXT_STEPS.md`
+- `docs/STAGE_PROGRESSION_GATING.md`
+- `docs/content/README.md`
+- `docs/PHASE1_ACCEPTANCE_CHECKLIST.md`
+- `docs/PHASE2_ACCEPTANCE_CHECKLIST.md`
+- `docs/PHASE3_ACCEPTANCE_CHECKLIST.md`

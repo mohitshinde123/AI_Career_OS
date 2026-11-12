@@ -1,174 +1,629 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { useAuth, useUser } from '@clerk/react';
-import { InlineError, PageLoader } from '../../components/Feedback.jsx';
-import { apiRequest } from '../../lib/api.js';
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth, useUser } from "@clerk/react";
+import { InlineError, PageLoader } from "../../components/Feedback.jsx";
+import { apiRequest } from "../../lib/api.js";
+import "./DashboardAnalytics.css";
 
 function greetingForHour(hour) {
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
 }
 
 function dashboardDate(date) {
-  return date.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).toUpperCase();
+  return date.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
-function MetricCard({ label, value = '—', note }) {
+function displayState(state) {
+  const labels = {
+    locked: "Locked",
+    unlocked: "Available",
+    available: "Available",
+    in_progress: "In progress",
+    completed: "Completed",
+    verified: "Verified",
+  };
+
+  return labels[state] || "Not started";
+}
+
+function StatePill({ state }) {
   return (
-    <article className="figma-metric-card">
+    <span className={`tb-dashboard-state tb-dashboard-state-${state}`}>
+      {displayState(state)}
+    </span>
+  );
+}
+
+function DashboardEmpty({ children }) {
+  return <div className="tb-dashboard-empty">{children}</div>;
+}
+
+function ProgressRing({ value }) {
+  const percent = Math.max(0, Math.min(100, value || 0));
+
+  return (
+    <div
+      className="tb-dashboard-progress-ring"
+      style={{ "--progress-value": `${percent}%` }}
+      role="img"
+      aria-label={`${percent}% of roadmap activities completed`}
+    >
+      <div>
+        <strong>{percent}%</strong>
+        <span>completed</span>
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({ label, value, note }) {
+  return (
+    <article className="tb-dashboard-metric">
       <span>{label}</span>
       <strong>{value}</strong>
-      {note ? <small>{note}</small> : null}
+      <small>{note}</small>
     </article>
   );
 }
 
-function EmptyContent({ children }) {
-  return <div className="figma-dashboard-empty">{children}</div>;
+function ActivityHistory({ history }) {
+  if (!Array.isArray(history)) return null;
+
+  const maximum = Math.max(0, ...history.map((week) => week.totalEvents || 0));
+
+  const totalEvents = history.reduce(
+    (sum, week) => sum + (week.totalEvents || 0),
+    0,
+  );
+
+  const started = history.reduce((sum, week) => sum + week.startedCount, 0);
+
+  const evidenceSubmitted = history.reduce(
+    (sum, week) => sum + week.evidenceSubmittedCount,
+    0,
+  );
+
+  const completed = history.reduce((sum, week) => sum + week.completedCount, 0);
+
+  return (
+    <section className="tb-dashboard-panel">
+      <div className="tb-dashboard-section-heading">
+        <div>
+          <span className="tb-dashboard-eyebrow">RECORDED ACTIVITY</span>
+          <h2>Career momentum</h2>
+          <p>Activity events recorded during the last six calendar weeks.</p>
+        </div>
+
+        <strong className="tb-dashboard-total">{totalEvents} events</strong>
+      </div>
+
+      {totalEvents > 0 ? (
+        <>
+          <div
+            className="tb-dashboard-activity-chart"
+            role="list"
+            aria-label="Weekly roadmap activity"
+          >
+            {history.map((week) => {
+              const count = week.totalEvents || 0;
+
+              const height = maximum ? Math.max(5, (count / maximum) * 100) : 0;
+
+              return (
+                <div
+                  className="tb-dashboard-activity-week"
+                  key={week.weekStart}
+                  role="listitem"
+                  aria-label={`${week.label}: ${count} events`}
+                  title={`${week.label}: ${count} events`}
+                >
+                  <span className="tb-dashboard-activity-count">
+                    {count || ""}
+                  </span>
+
+                  <div className="tb-dashboard-activity-bar-track">
+                    <span style={{ height: `${height}%` }} />
+                  </div>
+
+                  <small>{week.label}</small>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="tb-dashboard-activity-legend">
+            <span>Started: {started}</span>
+            <span>Evidence submitted: {evidenceSubmitted}</span>
+            <span>Completed: {completed}</span>
+          </div>
+        </>
+      ) : (
+        <DashboardEmpty>
+          No roadmap activity has been recorded in this period yet. Starting an
+          activity or submitting evidence will appear here.
+        </DashboardEmpty>
+      )}
+    </section>
+  );
+}
+
+function NextActionPanel({ action }) {
+  const reasonLabels = {
+    continue_in_progress_activity:
+      "You already started this activity. Continue from where you left off.",
+    next_eligible_activity:
+      "This activity is available and its required prerequisites are satisfied.",
+  };
+
+  return (
+    <section className="tb-dashboard-panel tb-dashboard-next-action">
+      <div className="tb-dashboard-section-heading">
+        <div>
+          <span className="tb-dashboard-eyebrow">RECOMMENDED NEXT ACTION</span>
+          <h2>Your next step</h2>
+        </div>
+      </div>
+
+      {action ? (
+        <>
+          <div className="tb-dashboard-action-label">
+            {action.action === "continue"
+              ? "Continue where you left off"
+              : "Ready to start"}
+          </div>
+
+          <h3>{action.title}</h3>
+
+          {action.actionLabel ? <p>{action.actionLabel}</p> : null}
+
+          <small>
+            {reasonLabels[action.reason] ||
+              "Based on your current roadmap progress."}
+          </small>
+
+          <Link className="tb-dashboard-primary-link" to="/roadmap">
+            Open career roadmap →
+          </Link>
+        </>
+      ) : (
+        <DashboardEmpty>
+          There is no currently available activity to recommend. Your roadmap
+          may be complete, or all remaining activities may still have unmet
+          prerequisites.
+          <Link to="/roadmap">Review your roadmap →</Link>
+        </DashboardEmpty>
+      )}
+    </section>
+  );
+}
+
+function SkillProgressPanel({ skills }) {
+  if (!skills) return null;
+
+  return (
+    <section className="tb-dashboard-panel">
+      <div className="tb-dashboard-section-heading">
+        <div>
+          <span className="tb-dashboard-eyebrow">PUBLISHED ROLE SKILLS</span>
+          <h2>Skill progress</h2>
+          <p>
+            Progress is derived from roadmap nodes linked to published skills.
+          </p>
+        </div>
+
+        <strong className="tb-dashboard-total">
+          {skills.completed}/{skills.total}
+        </strong>
+      </div>
+
+      {!skills.items?.length ? (
+        <DashboardEmpty>
+          No published skills are currently linked to this roadmap's nodes.
+        </DashboardEmpty>
+      ) : (
+        <div className="tb-dashboard-skill-list">
+          {skills.items.map((skill) => (
+            <article className="tb-dashboard-skill-item" key={skill.skillId}>
+              <div className="tb-dashboard-skill-heading">
+                <div>
+                  <strong>{skill.name}</strong>
+                  <small>{skill.category}</small>
+                </div>
+
+                <StatePill state={skill.status} />
+              </div>
+
+              <div
+                className="tb-dashboard-skill-track"
+                role="progressbar"
+                aria-label={`${skill.name} progress`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={skill.progressPercentage}
+              >
+                <span
+                  style={{
+                    width: `${skill.progressPercentage}%`,
+                  }}
+                />
+              </div>
+
+              <small className="tb-dashboard-skill-count">
+                {skill.completedActivityCount} of {skill.linkedActivityCount}{" "}
+                linked activities completed
+              </small>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ProjectProgressPanel({ projects }) {
+  if (!projects) return null;
+
+  const capstone =
+    projects.items?.find((project) => project.isCapstone) || null;
+
+  return (
+    <section className="tb-dashboard-panel">
+      <div className="tb-dashboard-section-heading">
+        <div>
+          <span className="tb-dashboard-eyebrow">BUILD AND DEMONSTRATE</span>
+          <h2>Projects and capstone</h2>
+          <p>Status of project activities in your accepted roadmap.</p>
+        </div>
+
+        <strong className="tb-dashboard-total">
+          {projects.completed}/{projects.total}
+        </strong>
+      </div>
+
+      {projects.items?.length ? (
+        <div className="tb-dashboard-project-list">
+          {projects.items.map((project) => (
+            <article className="tb-dashboard-project-card" key={project.nodeId}>
+              <div>
+                <span className="tb-dashboard-project-type">
+                  {project.isCapstone ? "CAPSTONE PROJECT" : "PROJECT"}
+                </span>
+
+                <h3>{project.title}</h3>
+                <p>{project.description}</p>
+              </div>
+
+              <StatePill state={project.state} />
+            </article>
+          ))}
+        </div>
+      ) : (
+        <DashboardEmpty>
+          No project-type activities are currently included in this roadmap.
+        </DashboardEmpty>
+      )}
+
+      {capstone ? (
+        <div className="tb-dashboard-capstone">
+          <div>
+            <span className="tb-dashboard-eyebrow">CAPSTONE MILESTONE</span>
+
+            <h3>{capstone.title}</h3>
+            <p>{capstone.description}</p>
+          </div>
+
+          <StatePill state={capstone.state} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function MilestonePanel({ milestones }) {
+  if (!milestones) return null;
+
+  return (
+    <section className="tb-dashboard-panel">
+      <div className="tb-dashboard-section-heading">
+        <div>
+          <span className="tb-dashboard-eyebrow">CAREER CHECKPOINTS</span>
+          <h2>Milestone progress</h2>
+          <p>Assessments, interview readiness and job-readiness activities.</p>
+        </div>
+
+        <strong className="tb-dashboard-total">
+          {milestones.completed}/{milestones.total}
+        </strong>
+      </div>
+
+      {milestones.items?.length ? (
+        <div className="tb-dashboard-milestone-list">
+          {milestones.items.map((milestone) => (
+            <article className="tb-dashboard-milestone" key={milestone.nodeId}>
+              <div>
+                <strong>{milestone.title}</strong>
+                <small>{milestone.nodeType.replaceAll("_", " ")}</small>
+              </div>
+
+              <StatePill state={milestone.state} />
+            </article>
+          ))}
+        </div>
+      ) : (
+        <DashboardEmpty>
+          No assessment or career-readiness milestones were returned for this
+          roadmap.
+        </DashboardEmpty>
+      )}
+    </section>
+  );
 }
 
 export default function DashboardPage() {
   const { getToken } = useAuth();
   const { user } = useUser();
+
   const [account, setAccount] = useState(null);
+  const [roadmapState, setRoadmapState] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
+  const [roadmapError, setRoadmapError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
-  const load = useCallback(async (signal) => {
-    try {
-      const token = await getToken();
-      if (!token) throw new Error('Your signed-in session is not ready. Please try again.');
-      const data = await apiRequest('/me', { token, signal });
-      setAccount(data);
-      setError('');
-    } catch (requestError) {
-      if (requestError.name !== 'AbortError') setError(requestError.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [getToken]);
+  const load = useCallback(
+    async (signal) => {
+      setLoading(true);
+      setError("");
+      setRoadmapError("");
+      setAnalytics(null);
+      setRoadmapState(null);
+
+      try {
+        const token = await getToken();
+
+        if (!token) {
+          throw new Error(
+            "Your signed-in session is not ready. Please try again.",
+          );
+        }
+
+        const accountResult = await apiRequest("/me", {
+          token,
+          signal,
+        });
+
+        setAccount(accountResult);
+
+        const currentRoadmap = await apiRequest("/roadmaps/current", {
+          token,
+          signal,
+        });
+
+        setRoadmapState(currentRoadmap);
+
+        // Analytics are already included in the persisted roadmap summary.
+        setAnalytics(currentRoadmap?.roadmap?.progress?.analytics || null);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError") {
+          setError(requestError.message);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [getToken],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+
     load(controller.signal);
+
     return () => controller.abort();
   }, [load, reloadKey]);
 
-  const now = useMemo(() => new Date(), []);
-
-  if (loading) return <PageLoader label="Loading your career workspace" />;
+  if (loading) {
+    return <PageLoader label="Loading your career workspace" />;
+  }
 
   if (!account) {
     return (
-      <div className="figma-dashboard-error">
-        <InlineError message={error || 'Your career workspace could not be loaded.'} />
-        <button className="figma-button figma-button-outline" type="button" onClick={() => setReloadKey((value) => value + 1)}>
+      <div className="tb-dashboard-error">
+        <InlineError
+          message={error || "Your career workspace could not be loaded."}
+        />
+
+        <button
+          className="tb-dashboard-primary-link"
+          type="button"
+          onClick={() => setReloadKey((value) => value + 1)}
+        >
           Try again
         </button>
       </div>
     );
   }
 
-  if (!account.onboardingCompleted) return <Navigate to="/onboarding" replace />;
+  if (!account.onboardingCompleted) {
+    return <Navigate to="/onboarding" replace />;
+  }
 
   const profile = account.profile || {};
-  const displayName = profile.preferredName || user?.firstName || 'there';
-  const careerDirection = profile.targetInterest?.trim() || 'No career direction added yet';
+  const displayName = profile.preferredName || user?.firstName || "there";
+
+  const careerDirection =
+    roadmapState?.role?.title ||
+    profile.targetRole?.trim() ||
+    profile.targetInterest?.trim() ||
+    "No career direction selected";
+
+  const progress = roadmapState?.roadmap?.progress;
+
+  const completionPercent = progress?.completionPercentage ?? 0;
+
+  const completedActivities = progress?.completedNodeCount || 0;
+  const totalActivities = progress?.totalNodeCount || 0;
+
+  const skills = analytics?.skills;
+  const projects = analytics?.projects;
+  const milestones = analytics?.milestones;
+
+  const now = new Date();
 
   return (
-    <div className="figma-dashboard-page">
-      <div className="figma-dashboard-heading-row">
+    <div className="tb-dashboard-page">
+      <header className="tb-dashboard-header">
         <div>
-          <span className="figma-dashboard-date">{dashboardDate(now)}</span>
-          <h1>{greetingForHour(now.getHours())}, {displayName} ☀</h1>
-          <p>Your next chapter is taking shape. Let's keep the momentum going.</p>
-        </div>
-        <button className="figma-period-select" type="button" disabled>
-          <span aria-hidden="true">▦</span> This week <span aria-hidden="true">⌄</span>
-        </button>
-      </div>
-
-      {error ? <InlineError message={error} /> : null}
-
-      <section className="figma-dashboard-top-grid" aria-label="Your career pulse">
-        <article className="figma-career-pulse-card">
-          <div className="figma-pulse-ring"><strong>—</strong><span>Career score</span></div>
-          <div className="figma-pulse-copy">
-            <span className="figma-pulse-kicker">✦ YOUR CAREER PULSE</span>
-            <h2>You're closer to your next role.</h2>
-          </div>
-          <p className="figma-pulse-description">Let's keep the momentum going.</p>
-          <Link className="figma-pulse-link" to="/profile">See your growth insights →</Link>
-        </article>
-        <MetricCard label="Resume score" value="— / 100" note="Available after resume analysis" />
-        <MetricCard label="Strong-fit opportunities" value="—" note="Available when job matching is connected" />
-      </section>
-
-      <section className="figma-dashboard-middle-grid">
-        <article className="figma-dashboard-panel figma-momentum-panel">
-          <div className="figma-panel-heading">
-            <h2>Your career momentum</h2>
-            <span>Last 6 weeks <b>⌄</b></span>
-          </div>
-          <p>Steady progress across the skills that matter.</p>
-          <div className="figma-chart-legend">
-            <span><i className="legend-dot readiness" /> Your readiness</span>
-            <span><i className="legend-dot benchmark" /> Target-role benchmark</span>
-          </div>
-          <div className="figma-chart-empty" aria-label="Progress chart awaits recorded activity">
-            <div className="figma-chart-gridline"><span>100</span></div>
-            <div className="figma-chart-gridline"><span>75</span></div>
-            <div className="figma-chart-gridline"><span>50</span></div>
-            <div className="figma-chart-gridline"><span>25</span></div>
-          </div>
-          <div className="figma-chart-dates"><span>Progress history will appear as career activity is recorded.</span></div>
-        </article>
-
-        <div className="figma-dashboard-right-stack">
-          <article className="figma-dashboard-panel figma-growth-panel">
-            <div className="figma-panel-heading"><h2>Your growth plan</h2></div>
-            <p className="figma-growth-role">{careerDirection}</p>
-            <div className="figma-progress-heading"><span>Roadmap progress</span><strong>—</strong></div>
-            <div className="figma-progress-empty" />
-            <p className="figma-growth-count">Milestone progress will appear when your roadmap is connected.</p>
-            <Link className="figma-panel-outline-button" to="/profile">Review your profile →</Link>
-          </article>
-
-          <article className="figma-dashboard-panel figma-upcoming-panel">
-            <div className="figma-panel-heading"><h2>Coming up next</h2><span aria-hidden="true">▦</span></div>
-            <EmptyContent>No upcoming sessions are scheduled.</EmptyContent>
-            <button className="figma-panel-outline-button" type="button" disabled>View interview details</button>
-          </article>
+          <span className="tb-dashboard-date">{dashboardDate(now)}</span>
+          <h1>
+            {greetingForHour(now.getHours())}, {displayName}
+          </h1>
+          <p>
+            Your career direction and progress, based on your saved roadmap.
+          </p>
         </div>
 
-        <article className="figma-dashboard-panel figma-next-steps-panel">
-          <div className="figma-panel-heading">
-            <h2>Your next best steps</h2>
-            <span>View roadmap →</span>
-          </div>
-          <p>Small moves. Meaningful progress.</p>
-          <EmptyContent>Your recommended next steps will appear when your career plan is connected.</EmptyContent>
-          <button className="figma-mobile-roadmap-button" type="button" disabled>View your roadmap →</button>
-        </article>
-      </section>
+        <Link className="tb-dashboard-header-link" to="/roadmap">
+          Open career roadmap
+          <span aria-hidden="true">→</span>
+        </Link>
+      </header>
 
-      <section className="figma-opportunities-section">
-        <div className="figma-panel-heading">
-          <h2><span className="figma-desktop-opportunity-title">Opportunities picked for you</span><span className="figma-mobile-opportunity-title">Picked for you</span></h2>
-          <span>View all matches →</span>
-        </div>
-        <div className="figma-opportunity-empty">
-          <EmptyContent>Personalized opportunities will appear when job discovery is available.</EmptyContent>
-        </div>
-      </section>
+      {error ? (
+        <InlineError
+          message={error}
+          onRetry={() => setReloadKey((value) => value + 1)}
+        />
+      ) : null}
+
+      {roadmapError ? (
+        <InlineError
+          message={`Some roadmap analytics could not be loaded: ${roadmapError}`}
+          onRetry={() => setReloadKey((value) => value + 1)}
+        />
+      ) : null}
+
+      {roadmapState?.status === "no_active_goal" ? (
+        <section className="tb-dashboard-no-roadmap">
+          <span className="tb-dashboard-eyebrow">GET STARTED</span>
+          <h2>Choose your career direction</h2>
+          <p>
+            Select a published role to connect a career goal and create your
+            personalized roadmap.
+          </p>
+          <Link className="tb-dashboard-primary-link" to="/career-selection">
+            Choose career direction →
+          </Link>
+        </section>
+      ) : null}
+
+      {roadmapState?.status === "ready_to_create" ? (
+        <section className="tb-dashboard-no-roadmap">
+          <span className="tb-dashboard-eyebrow">ROLE SELECTED</span>
+          <h2>Your roadmap is ready to create</h2>
+          <p>
+            Your selected career direction is {careerDirection}. Create your
+            personalized roadmap to start tracking progress.
+          </p>
+          <Link className="tb-dashboard-primary-link" to="/roadmap">
+            Create my roadmap →
+          </Link>
+        </section>
+      ) : null}
+
+      {roadmapState?.status === "career_path_unavailable" ||
+      roadmapState?.status === "graph_not_published" ? (
+        <section className="tb-dashboard-no-roadmap">
+          <span className="tb-dashboard-eyebrow">ROADMAP UNAVAILABLE</span>
+          <h2>Your current roadmap cannot be created</h2>
+          <p>
+            {roadmapState.message ||
+              "The saved career path is not currently available."}
+          </p>
+          <Link className="tb-dashboard-primary-link" to="/roles">
+            Explore roles →
+          </Link>
+        </section>
+      ) : null}
+
+      {roadmapState?.status === "ready" && progress ? (
+        <>
+          <section className="tb-dashboard-progress-hero">
+            <div className="tb-dashboard-progress-main">
+              <div>
+                <span className="tb-dashboard-eyebrow">
+                  YOUR CAREER ROADMAP
+                </span>
+                <h2>{careerDirection}</h2>
+                <p>
+                  {completedActivities} of {totalActivities} roadmap activities
+                  completed.
+                </p>
+              </div>
+
+              <ProgressRing value={completionPercent} />
+            </div>
+
+            <div className="tb-dashboard-metric-grid">
+              <MetricCard
+                label="Activities completed"
+                value={`${completedActivities}/${totalActivities}`}
+                note={`${progress.inProgressNodeCount || 0} currently in progress`}
+              />
+
+              <MetricCard
+                label="Skills completed"
+                value={`${skills?.completed ?? 0}/${skills?.total ?? 0}`}
+                note={`${skills?.inProgress ?? 0} in progress`}
+              />
+
+              <MetricCard
+                label="Projects completed"
+                value={`${projects?.completed ?? 0}/${projects?.total ?? 0}`}
+                note="Based on roadmap project nodes"
+              />
+
+              <MetricCard
+                label="Milestones completed"
+                value={`${milestones?.completed ?? 0}/${milestones?.total ?? 0}`}
+                note="Assessment and career milestones"
+              />
+            </div>
+          </section>
+
+          {analytics?.nextRecommendedAction ? (
+            <NextActionPanel action={analytics.nextRecommendedAction} />
+          ) : (
+            <NextActionPanel action={null} />
+          )}
+
+          {analytics ? (
+            <div className="tb-dashboard-analytics-grid">
+              <ActivityHistory history={analytics.activityHistory} />
+              <MilestonePanel milestones={milestones} />
+              <SkillProgressPanel skills={skills} />
+              <ProjectProgressPanel projects={projects} />
+            </div>
+          ) : (
+            <section className="tb-dashboard-panel">
+              <DashboardEmpty>
+                Your roadmap progress summary is available. Detailed skill,
+                project and activity analytics could not be loaded. Use the
+                retry control above to reload.
+              </DashboardEmpty>
+            </section>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }

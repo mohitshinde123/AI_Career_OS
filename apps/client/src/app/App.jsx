@@ -3,6 +3,7 @@ import { useAuth } from '@clerk/react';
 import { ConfigurationPage, PageLoader } from '../components/Feedback.jsx';
 import AuthPage from '../features/auth/AuthPage.jsx';
 import DashboardPage from '../features/dashboard/DashboardPage.jsx';
+import RoadmapPage from '../features/roadmap/RoadmapPage.jsx';
 import OnboardingPage from '../features/onboarding/OnboardingPage.jsx';
 import ProfilePage from '../features/profile/ProfilePage.jsx';
 import IndustryLibraryPage from '../features/industries/IndustryLibraryPage.jsx';
@@ -70,6 +71,7 @@ export default function App({ configurationError }) {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/industries" element={<IndustryLibraryPage />} />
         <Route path="/roles" element={<RoleMarketplacePage />} />
+        <Route path="/roadmap" element={<RoadmapPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

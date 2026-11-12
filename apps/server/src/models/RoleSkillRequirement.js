@@ -17,11 +17,10 @@ const roleSkillRequirementSchema = new mongoose.Schema({
   sourceReferences: { type: [sourceReferenceSchema], default: [] },
 }, { timestamps: true, strict: 'throw', versionKey: 'recordVersion' });
 
-roleSkillRequirementSchema.pre('validate', function requireReviewedEvidenceSource(next) {
+roleSkillRequirementSchema.pre('validate', function requireReviewedEvidenceSource() {
   if (!this.sourceReferences?.length) {
-    return next(new Error('A role-skill requirement requires a source reference.'));
+    throw new Error('A role-skill requirement requires a source reference.');
   }
-  return next();
 });
 
 roleSkillRequirementSchema.index({ rolePathVersionId: 1, skillId: 1 }, { unique: true });

@@ -1,47 +1,62 @@
-# Phase 1 acceptance checklist
+# Phase 1 Acceptance Checklist
 
-Run through this checklist before requesting Phase 2 approval.
+**Last reviewed:** 1 November 2026  
+**Scope:** Landing Page, Authentication, Onboarding, Profile and Dashboard Foundation
+
+## Status legend
+- **Completed:** Implemented or verified by supplied project status/evidence.
+- **In Progress:** Work or verification has started but is not accepted end-to-end.
+- **Pending:** No sufficient verification evidence has been supplied.
 
 ## Public landing and authentication
-- [ ] Landing page renders at `/` at the supplied desktop reference size. No mobile Landing frame was supplied; do not invent its responsive design.
-- [ ] Sign-in and sign-up buttons navigate to Clerk components using nested Clerk path routes. (Functional verification still required.)
-- [ ] Creating an account/signing in works with the configured Clerk development instance.
-- [ ] Sign-out through Clerk invalidates the visible signed-in session.
-- [ ] Authenticated pages redirect signed-out users to `/sign-in`.
-- [ ] Missing Clerk configuration shows setup instructions; no demo account appears.
+- [x] **Completed** — Landing page renders at `/` at the approved desktop reference size.
+- [x] **Completed** — Sign-in/sign-up navigate to Clerk components using the implemented route structure.
+- [x] **Completed** — Clerk authentication implemented and working.
+- [x] **Completed** — Sign-out and protected-page authentication behavior implemented.
+- [x] **Completed** — Missing Clerk configuration has a setup/error path; no demo account is part of the intended model.
 
 ## Onboarding and profile
-- [ ] Obtain and approve Authentication and Profile visual references before changing their UI.
-- [ ] Obtain all four Onboarding step references; the current PDF only supplies Step 2 of 4.
-- [ ] Approve a persistence contract for the Step 2 goal, target role, timeline, and work preferences before wiring those fields to the API.
-- [ ] A new authenticated account is mapped to exactly one internal user record.
-- [ ] Required baseline fields are validated on the server.
-- [ ] Onboarding persists after refresh and after signing out/in.
-- [ ] Editing profile fields persists after refresh.
-- [ ] Personalization preference defaults to off, can be declined during onboarding, and can be changed in the profile.
-- [ ] Invalid enum values and extra fields are rejected.
-- [ ] Two different Clerk users cannot read or change one another's profile.
-- [ ] A completed onboarding flow routes to the dashboard; an incomplete one routes to onboarding.
+- [x] **Completed** — User onboarding implemented.
+- [x] **Completed** — User profile management implemented.
+- [x] **Completed** — Profile persistence implemented.
+- [x] **Completed** — MongoDB Atlas integration completed.
+- [x] **Completed** — Validation and security middleware implemented.
+- [ ] **Pending verification** — Persistence after refresh and sign-out/sign-in with recorded acceptance evidence.
+- [ ] **Pending verification** — Two-account data isolation with recorded manual evidence.
+- [ ] **Pending verification** — Authentication/Profile visual references formally approved.
+- [ ] **Pending verification** — All onboarding step references available and reviewed.
 
 ## Dashboard foundation
-- [ ] Compare Dashboard desktop and mobile screenshots against the supplied Figma export at matching viewport sizes.
-- [ ] Confirm the mobile layout transition point with Figma; the current 450px media threshold is an implementation switch, not a source token.
-- [ ] Dashboard fields come from `/api/v1/me` and saved profile data only.
-- [ ] No hardcoded demo metrics, job samples, assumed career goal, or invented readiness score are present.
-- [ ] Missing profile/API data is clearly reported rather than silently replaced with fake data.
-- [ ] The landing page describes later modules as the platform vision without claiming those modules are already operational.
+- [x] **Completed** — Dashboard foundation implemented.
+- [x] **Completed** — Later Dashboard analytics mapping issue fixed.
+- [x] **Completed** — Undefined Dashboard values fixed.
+- [x] **Completed** — Dashboard displays reported roadmap statistics.
+- [ ] **Pending verification** — Formal desktop/mobile comparison against approved Phase 1 Figma references.
+- [ ] **Pending verification** — Keyboard, focus, screen-reader basics and contrast review.
 
-## API and data
-- [ ] `GET /health/live` returns process liveness.
-- [ ] `GET /health/ready` returns ready only when MongoDB is connected.
-- [ ] Requests without a verified Clerk session receive `401` for protected routes.
-- [ ] Input validation, safe errors, request IDs, and CORS restrictions are exercised.
-- [ ] Unique identity/profile indexes are present in the configured database.
+## API and data foundation
+- [x] **Completed** — Health endpoints implemented.
+- [x] **Completed** — Protected APIs implemented.
+- [x] **Completed** — MongoDB Atlas integration completed.
+- [x] **Completed** — Validation and security middleware implemented.
+- [ ] **Pending verification** — Reconfirm health endpoint behavior in the intended environment.
+- [ ] **Pending verification** — Reconfirm unique identity/profile indexes in the intended database.
 
-## Required verification not completed by source generation alone
-- [ ] `npm install` succeeds from the user's network.
-- [ ] `npm test`, `npm run check`, and `npm run build` pass locally.
-- [ ] Live Clerk signup/signin and MongoDB persistence tests pass.
-- [ ] Manual two-account isolation checks pass.
-- [ ] Keyboard, screen reader basics, contrast, responsive layout, and browser console are reviewed.
-- [ ] Deployment, TLS, production Clerk instance, MongoDB network policy, backup/restore, monitoring, and privacy review are completed before launch.
+## Automated local verification evidence
+Recorded local output on 1 November 2026:
+- [x] `npm run check` passed.
+- [x] `npm test --workspace apps/server` passed: 26 tests, 0 failures.
+- [x] `npm run test:lifecycle:dev --workspace apps/server` passed: 1 test, 0 failures.
+- [x] Lifecycle test confirmed connected database name `test`.
+- [x] Temporary lifecycle fixtures were cleaned up.
+
+These results apply only to the checks actually run; they do not automatically close manual acceptance items.
+
+## Production readiness
+- [ ] **Pending** — Production Clerk configuration and authorized origins reviewed.
+- [ ] **Pending** — Production MongoDB network policy reviewed.
+- [ ] **Pending** — TLS, deployment, backup/restore and monitoring verified.
+- [ ] **Pending** — Privacy and security review completed.
+
+## Acceptance decision
+Phase 1 foundation capabilities are reported implemented. Any unchecked manual or operational item remains pending until evidence is recorded. Phase 2/3 completion does not waive Phase 1 requirements.

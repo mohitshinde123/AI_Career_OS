@@ -19,13 +19,19 @@ const rolePathVersionSchema = new mongoose.Schema({
   publishedAt: { type: Date, default: null },
 }, { timestamps: true, strict: 'throw', versionKey: 'recordVersion' });
 
-rolePathVersionSchema.pre('validate', function enforcePublishedPathGovernance(next) {
+rolePathVersionSchema.pre('validate', function enforcePublishedPathGovernance() {
   if (this.status === 'published') {
-    if (this.reviewStatus !== 'approved' || !this.reviewedAt || !this.publishedAt || !this.sourceReferences?.length) {
-      return next(new Error('A published role path requires approved review, publication dates and source references.'));
+    if (
+      this.reviewStatus !== 'approved' ||
+      !this.reviewedAt ||
+      !this.publishedAt ||
+      !this.sourceReferences?.length
+    ) {
+      throw new Error(
+        'A published role path requires approved review, publication dates and source references.'
+      );
     }
   }
-  return next();
 });
 
 rolePathVersionSchema.index({ roleId: 1, version: 1 }, { unique: true });

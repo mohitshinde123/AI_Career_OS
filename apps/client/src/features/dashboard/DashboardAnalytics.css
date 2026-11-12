@@ -1,0 +1,627 @@
+/* =========================================================
+   TalentBridge — Data-driven Dashboard Analytics
+   File: DashboardAnalytics.css
+   ========================================================= */
+
+.tb-dashboard-page {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+.tb-dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.tb-dashboard-date,
+.tb-dashboard-eyebrow {
+  display: block;
+  color: #8068c4;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.tb-dashboard-header h1 {
+  margin: 7px 0;
+  color: #29243e;
+  font: 800 clamp(25px, 3vw, 35px)/1.2 Manrope, sans-serif;
+  letter-spacing: -.04em;
+}
+
+.tb-dashboard-header p {
+  margin: 0;
+  color: #77748a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tb-dashboard-header-link,
+.tb-dashboard-primary-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 41px;
+  padding: 0 15px;
+  border: 1px solid #ded6f0;
+  border-radius: 9px;
+  color: #584394;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.tb-dashboard-primary-link {
+  border-color: #6750ad;
+  color: #fff;
+  background: #6750ad;
+}
+
+.tb-dashboard-primary-link:hover {
+  background: #59439e;
+}
+
+.tb-dashboard-no-roadmap,
+.tb-dashboard-progress-hero,
+.tb-dashboard-panel,
+.tb-dashboard-next-action {
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid #e9e5f2;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(47, 28, 97, .035);
+}
+
+.tb-dashboard-no-roadmap {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.tb-dashboard-no-roadmap h2,
+.tb-dashboard-progress-main h2,
+.tb-dashboard-section-heading h2 {
+  margin: 5px 0;
+  color: #302b49;
+  font: 800 19px/1.3 Manrope, sans-serif;
+  letter-spacing: -.025em;
+}
+
+.tb-dashboard-no-roadmap p,
+.tb-dashboard-progress-main p,
+.tb-dashboard-section-heading p {
+  margin: 0;
+  color: #77748a;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.tb-dashboard-progress-hero {
+  display: grid;
+  gap: 22px;
+}
+
+.tb-dashboard-progress-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+}
+
+.tb-dashboard-progress-main > div:first-child {
+  min-width: 0;
+}
+
+.tb-dashboard-progress-ring {
+  display: grid;
+  flex: 0 0 116px;
+  width: 116px;
+  height: 116px;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(
+    #7860c2 var(--progress-value),
+    #efedf5 var(--progress-value)
+  );
+}
+
+.tb-dashboard-progress-ring > div {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.tb-dashboard-progress-ring strong {
+  color: #352d50;
+  font: 900 23px Manrope, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-dashboard-progress-ring span {
+  color: #8a8499;
+  font-size: 9px;
+}
+
+.tb-dashboard-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.tb-dashboard-metric {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #efecf5;
+  border-radius: 11px;
+  background: #fcfbfe;
+}
+
+.tb-dashboard-metric > span {
+  color: #777186;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.tb-dashboard-metric > strong {
+  color: #39334f;
+  font: 800 21px Manrope, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tb-dashboard-metric > small {
+  color: #8a8498;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.tb-dashboard-next-action {
+  display: grid;
+  justify-items: start;
+  gap: 11px;
+  border-left: 4px solid #8067ce;
+}
+
+.tb-dashboard-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.tb-dashboard-section-heading > div {
+  min-width: 0;
+}
+
+.tb-dashboard-section-heading h2 {
+  font-size: 17px;
+}
+
+.tb-dashboard-section-heading p {
+  max-width: 650px;
+  font-size: 11px;
+}
+
+.tb-dashboard-total {
+  flex: 0 0 auto;
+  color: #52418c;
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-dashboard-action-label {
+  color: #7b68b4;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.tb-dashboard-next-action h3 {
+  margin: 0;
+  color: #39334f;
+  font: 800 17px/1.4 Manrope, sans-serif;
+}
+
+.tb-dashboard-next-action > p {
+  margin: 0;
+  color: #77748a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tb-dashboard-next-action > small {
+  color: #8a8498;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.tb-dashboard-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.tb-dashboard-panel {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.tb-dashboard-activity-chart {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  min-height: 165px;
+  padding: 15px 12px 8px;
+  border: 1px solid #efecf5;
+  border-radius: 10px;
+  background: #fcfbfe;
+}
+
+.tb-dashboard-activity-week {
+  display: grid;
+  grid-template-rows: 16px 1fr 17px;
+  justify-items: center;
+  align-items: end;
+  gap: 5px;
+  height: 140px;
+  min-width: 0;
+}
+
+.tb-dashboard-activity-count {
+  color: #70668a;
+  font-size: 9px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-dashboard-activity-bar-track {
+  display: flex;
+  align-items: flex-end;
+  width: min(28px, 100%);
+  height: 100%;
+  overflow: hidden;
+  border-radius: 7px 7px 2px 2px;
+  background: #f0edf7;
+}
+
+.tb-dashboard-activity-bar-track > span {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  border-radius: 7px 7px 2px 2px;
+  background: #8067ce;
+}
+
+.tb-dashboard-activity-week > small {
+  color: #898398;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.tb-dashboard-activity-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+  color: #827b92;
+  font-size: 10px;
+}
+
+.tb-dashboard-skill-list {
+  display: grid;
+  gap: 13px;
+}
+
+.tb-dashboard-skill-item {
+  display: grid;
+  gap: 7px;
+}
+
+.tb-dashboard-skill-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.tb-dashboard-skill-heading > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tb-dashboard-skill-heading strong {
+  color: #403951;
+  font-size: 11px;
+}
+
+.tb-dashboard-skill-heading small {
+  color: #928ba0;
+  font-size: 9px;
+}
+
+.tb-dashboard-skill-track {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 15px;
+  background: #efedf4;
+}
+
+.tb-dashboard-skill-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #8067ce;
+  transition: width .2s ease;
+}
+
+.tb-dashboard-skill-count {
+  color: #8a8498;
+  font-size: 9px;
+}
+
+.tb-dashboard-state {
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  min-height: 21px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  color: #696579;
+  background: #f0eef4;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tb-dashboard-state-locked {
+  color: #696579;
+  background: #f0eef4;
+}
+
+.tb-dashboard-state-unlocked,
+.tb-dashboard-state-available {
+  color: #4b3990;
+  background: #f0ebff;
+}
+
+.tb-dashboard-state-in_progress {
+  color: #8b5a12;
+  background: #fff3d9;
+}
+
+.tb-dashboard-state-completed {
+  color: #246b51;
+  background: #e8f7ef;
+}
+
+.tb-dashboard-state-verified {
+  color: #176147;
+  background: #d9f4e6;
+}
+
+.tb-dashboard-project-list,
+.tb-dashboard-milestone-list {
+  display: grid;
+  gap: 10px;
+}
+
+.tb-dashboard-project-card,
+.tb-dashboard-milestone {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #efecf5;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.tb-dashboard-project-card > div,
+.tb-dashboard-milestone > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tb-dashboard-project-type {
+  color: #8068c4;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+
+.tb-dashboard-project-card h3 {
+  margin: 4px 0;
+  color: #39334f;
+  font: 800 12px Manrope, sans-serif;
+}
+
+.tb-dashboard-project-card p {
+  margin: 0;
+  color: #817b90;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-dashboard-capstone {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e8e2f2;
+  border-radius: 11px;
+  background: #f9f7fd;
+}
+
+.tb-dashboard-capstone > div {
+  min-width: 0;
+}
+
+.tb-dashboard-capstone h3 {
+  margin: 5px 0;
+  color: #403951;
+  font: 800 13px Manrope, sans-serif;
+}
+
+.tb-dashboard-capstone p {
+  margin: 0;
+  color: #817b90;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-dashboard-milestone {
+  align-items: center;
+}
+
+.tb-dashboard-milestone > div {
+  display: grid;
+  gap: 4px;
+}
+
+.tb-dashboard-milestone strong {
+  color: #403951;
+  font-size: 11px;
+}
+
+.tb-dashboard-milestone small {
+  color: #928ba0;
+  font-size: 9px;
+  text-transform: capitalize;
+}
+
+.tb-dashboard-empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 15px;
+  border: 1px dashed #e5e0ed;
+  border-radius: 10px;
+  color: #837d91;
+  background: #fcfbfe;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.tb-dashboard-empty a {
+  color: #614ba9;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.tb-dashboard-data-note {
+  margin: 0;
+  color: #9a6b35;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.tb-dashboard-error {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.tb-dashboard-page button:focus-visible,
+.tb-dashboard-page a:focus-visible {
+  outline: 3px solid rgba(118, 88, 216, .35);
+  outline-offset: 2px;
+}
+
+@media (max-width: 950px) {
+  .tb-dashboard-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tb-dashboard-analytics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .tb-dashboard-page {
+    gap: 14px;
+  }
+
+  .tb-dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tb-dashboard-progress-hero,
+  .tb-dashboard-panel,
+  .tb-dashboard-next-action,
+  .tb-dashboard-no-roadmap {
+    padding: 15px;
+  }
+
+  .tb-dashboard-progress-main {
+    align-items: flex-start;
+    flex-direction: column-reverse;
+  }
+
+  .tb-dashboard-progress-ring {
+    width: 96px;
+    height: 96px;
+    flex-basis: 96px;
+  }
+
+  .tb-dashboard-progress-ring > div {
+    width: 73px;
+    height: 73px;
+  }
+
+  .tb-dashboard-metric-grid {
+    gap: 8px;
+  }
+
+  .tb-dashboard-metric {
+    padding: 11px;
+  }
+
+  .tb-dashboard-metric > strong {
+    font-size: 18px;
+  }
+
+  .tb-dashboard-activity-chart {
+    gap: 5px;
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .tb-dashboard-activity-week > small {
+    font-size: 8px;
+  }
+
+  .tb-dashboard-project-card,
+  .tb-dashboard-milestone,
+  .tb-dashboard-capstone {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

@@ -36,7 +36,7 @@ function MobileNavigationIcon({ name }) {
 const memberNavigation = [
   { to: '/dashboard', label: 'Overview', icon: '⊞' },
   { label: 'AI career guide', icon: '◇' },
-  { label: 'Career roadmap', icon: '◇' },
+  { to: '/roadmap', label: 'Career roadmap', icon: '◇' },
   { label: 'Resume builder', icon: '◇' },
   { label: 'Resume analyzer', icon: '◇' },
   { label: 'Assessments', icon: '◇' },
@@ -52,7 +52,7 @@ const phase2Navigation = [
   { to: '/roles', label: 'Role Marketplace', icon: '▣' },
   { to: '/career-selection', label: 'Career Selection', icon: '◎' },
   { to: '/profile', label: 'My Profile', icon: '♙', dividerBefore: true },
-  { label: 'Career Plan', icon: '▤', disabled: true },
+  { to: '/roadmap', label: 'Career Roadmap', icon: '⌘' },
   { label: 'Resources', icon: '▧', disabled: true },
   { label: 'Settings', icon: '⚙', disabled: true },
 ];
@@ -96,7 +96,7 @@ function MemberNavigation({ phase2Mode }) {
 export default function WorkspaceLayout() {
   const { user } = useUser();
   const location = useLocation();
-  const phase2Mode = ['/industries', '/roles', '/career-selection'].includes(location.pathname);
+  const phase2Mode = ['/industries', '/roles', '/career-selection', '/roadmap'].includes(location.pathname);
   const displayName = user?.fullName || user?.firstName || 'Your account';
   const roleLabel = user?.publicMetadata?.careerTitle || 'TalentBridge member';
   const pageTitle = {
@@ -106,6 +106,7 @@ export default function WorkspaceLayout() {
     '/industries': 'Industry Library',
     '/roles': 'Role Marketplace',
     '/career-selection': 'Career Selection',
+    '/roadmap': 'Career Roadmap',
   }[location.pathname] || 'Workspace';
 
   return (
@@ -168,6 +169,7 @@ export default function WorkspaceLayout() {
               <NavLink to="/dashboard" end className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="home" /><small>Home</small></NavLink>
               <NavLink to="/industries" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="industry" /><small>Industries</small></NavLink>
               <NavLink to="/roles" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="market" /><small>Roles</small></NavLink>
+              <NavLink to="/roadmap" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="guide" /><small>Roadmap</small></NavLink>
               <Link to="/profile"><MobileNavigationIcon name="more" /><small>Profile</small></Link>
             </>
           ) : (
@@ -175,7 +177,7 @@ export default function WorkspaceLayout() {
               <NavLink to="/dashboard" end className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="home" /><small>Home</small></NavLink>
               <span aria-disabled="true"><MobileNavigationIcon name="jobs" /><small>Jobs</small></span>
               <span aria-disabled="true"><MobileNavigationIcon name="resume" /><small>Resume</small></span>
-              <span aria-disabled="true"><MobileNavigationIcon name="guide" /><small>AI guide</small></span>
+              <NavLink to="/roadmap" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="guide" /><small>Roadmap</small></NavLink>
               <Link to="/profile"><MobileNavigationIcon name="more" /><small>More</small></Link>
             </>
           )}

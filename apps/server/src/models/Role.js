@@ -22,13 +22,14 @@ const roleSchema = new mongoose.Schema({
   reviewedAt: { type: Date, default: null },
 }, { timestamps: true, strict: 'throw', versionKey: 'recordVersion' });
 
-roleSchema.pre('validate', function enforcePublishedRoleGovernance(next) {
+roleSchema.pre('validate', function enforcePublishedRoleGovernance() {
   if (this.lifecycle === 'published') {
     if (!this.sourceReferences?.length || !this.reviewedAt || !this.publishedPathVersion) {
-      return next(new Error('A published role requires reviewed source references, a review date and a published path version.'));
+      throw new Error(
+        'A published role requires reviewed source references, a review date and a published path version.'
+      );
     }
   }
-  return next();
 });
 
 roleSchema.index({ lifecycle: 1, industryIds: 1, title: 1 });

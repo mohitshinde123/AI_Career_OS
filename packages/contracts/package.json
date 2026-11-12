@@ -1,9 +1,11 @@
-{
-  "name": "@talentbridge/contracts",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/profile.js"
-  }
-}
+
+ {
+   "name": "@talentbridge/contracts",
+   "version": "0.1.0",
+   "private": true,
+   "type": "module",
+   "exports": {
+    ".": "./src/profile.js",
+    "./roadmap-stages": "./src/roadmap-stages.js"
+   }
+ }

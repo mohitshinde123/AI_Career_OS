@@ -5,7 +5,7 @@ export async function findOrCreateUser(clerkUserId) {
     return await User.findOneAndUpdate(
       { clerkUserId },
       { $setOnInsert: { clerkUserId, accountStatus: 'active' } },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+      { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true },
     );
   } catch (error) {
     // Two concurrent first requests can race against the unique index.
