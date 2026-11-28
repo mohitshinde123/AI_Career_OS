@@ -1,6 +1,7 @@
 # TalentBridge Marketplace Status
 
-**Last updated:** 1 November 2026  
+**Original status snapshot:** 1 November 2026  
+**Status reconciled:** 28 November 2026  
 **Overall Marketplace status:** IMPLEMENTED  
 **Publication filter status:** VERIFIED
 
@@ -30,9 +31,11 @@ Associated published assets:
 - 53 approved roadmap edges.
 - Publication audit: 34/34 passed.
 
-## 3. Career goal interaction
+## 3. Career goal interaction — reconciled
 
-Career goal selection APIs are implemented. CareerGoal create/select/history writes now run in one MongoDB transaction; integration verification remains pending. Marketplace visibility is not proof that a user's CareerGoal, candidate roadmap, activity progress or milestone state has been persisted.
+Career goal selection APIs and transactional persistence were recorded as implemented in the original status documents. The original note that lifecycle integration verification remained pending was superseded by the later Phase 3 acceptance workflow, which records CareerGoal flow, roadmap flow, activity lifecycle, progress persistence/synchronization and Dashboard synchronization as validated.
+
+Marketplace visibility alone is not proof of a user's persisted CareerGoal or activity progress; the later Phase 3 workflow validation is the separate evidence for those lifecycle flows. See `PHASE3_ACCEPTANCE_CHECKLIST.md` and `PHASE3_FINAL_CLOSURE_RECORD.md`.
 
 ## 4. Current state
 
@@ -44,8 +47,8 @@ Career goal selection APIs are implemented. CareerGoal create/select/history wri
 | Role detail and roadmap preview | **Completed** |
 | Published Full Stack Developer role | **Visible** |
 | Publication filters | **Verified** |
-| CareerGoal lifecycle | **In Progress** |
+| CareerGoal/candidate lifecycle flow | **Validated in subsequent Phase 3 workflow** |
 
-## 5. Remaining work
+## 5. Remaining boundaries
 
-Complete CareerGoal lifecycle, verify persisted goal retrieval, verify roadmap lifecycle integration and verify Dashboard progress reflects persisted candidate activity state.
+The earlier 1 November list of CareerGoal lifecycle tasks is historical and is not a current Phase 2 blocker after the Phase 3 acceptance evidence. This reconciliation does not create a separate Phase 2 formal closure record and does not certify production readiness or unlisted lifecycle edge cases.

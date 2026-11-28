@@ -6,7 +6,8 @@
 **Specialization:** JavaScript / MERN  
 **Role Path:** Version 1 — Published  
 **Roadmap Graph:** Global Version 1 — Published  
-**Snapshot:** 1 November 2026
+**Publication snapshot:** 1 November 2026  
+**Status reconciliation:** 28 November 2026
 
 ## Publication summary
 
@@ -42,9 +43,11 @@ This is the published v1 content baseline for the Full Stack Developer (Global) 
 
 Changes to published skills, requirements, nodes, edges, ordering, validators or policies require controlled review, validation and publication. Do not silently alter the published v1 baseline.
 
-## Candidate lifecycle boundary
+## Candidate lifecycle boundary and later acceptance
 
-Publication does not prove that a candidate has selected the role, persisted a CareerGoal, started an activity, submitted evidence, completed an activity, persisted progress or unlocked a milestone. Those workflows remain **In Progress** and require separate acceptance.
+Publication by itself does not prove that a candidate has selected the role, persisted a CareerGoal, started an activity, submitted evidence, completed an activity, persisted progress or unlocked a milestone. Those behaviors require separate candidate-lifecycle acceptance.
+
+That separate acceptance was subsequently recorded in the Phase 3 workflow: CareerGoal flow, roadmap flow, activity lifecycle, progress/roadmap synchronization and Dashboard synchronization were marked validated in `PHASE3_ACCEPTANCE_CHECKLIST.md` and acknowledged in `PHASE3_FINAL_CLOSURE_RECORD.md`. This later evidence supersedes the earlier generic `In Progress` labels below; it does not expand the publication gate's own scope or certify production readiness.
 
 ## Current status
 
@@ -54,11 +57,11 @@ Publication does not prove that a candidate has selected the role, persisted a C
 | 23 skills and 23 requirements | **Published/imported** |
 | Marketplace visibility | **Completed** |
 | Roadmap career-journey visualization | **Completed** |
-| Seven-stage progression gate | **Implemented; live verification pending** |
-| CareerGoal lifecycle | **In Progress** |
-| Activity/evidence/completion lifecycle | **In Progress** |
-| Progress persistence and milestone unlocking | **In Progress** |
-| Dashboard automatic progress refresh | **In Progress** |
+| Seven-stage progression gate | **Implemented and accepted with documented integration-test exception** |
+| CareerGoal lifecycle | **Validated in Phase 3 workflow** |
+| Activity/evidence/completion lifecycle | **Validated in Phase 3 workflow** |
+| Progress persistence and milestone unlocking | **Validated in Phase 3 workflow** |
+| Dashboard automatic progress refresh | **Validated in Phase 3 workflow** |
 
 ## Change control
 

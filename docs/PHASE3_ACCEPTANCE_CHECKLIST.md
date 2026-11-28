@@ -146,3 +146,7 @@ No new database integration test was executed as part of this acceptance update.
 Closure preserves the documented integration-test exception and client bundle-size warning. This decision closes Phase 3 only. It does not certify production deployment readiness or authorize Phase 4 work.
 
 See `PHASE3_FINAL_CLOSURE_RECORD.md` for the formal closure record.
+
+## Later phase cross-reference — 28 November 2026
+
+The final checklist statement that Phase 3 closure did not authorize Phase 4 describes the authority boundary at the time of the 13 November 2026 Phase 3 decision. Phase 4 was subsequently authorized and separately accepted/closed on 28 November 2026; see `PHASE4_FINAL_CLOSURE_RECORD.md`. The historical Phase 3 closure record itself remains unchanged.

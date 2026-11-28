@@ -1,77 +1,35 @@
-# TalentBridge — Next Steps
+# Next Steps
 
-**Last updated:** 11 November 2026  
-**Priority:** Complete candidate lifecycle verification without disturbing approved published content.
+- **Date:** 2026-11-28
+- **Current phase state:** Phase 4 formally closed; Phase 5 implementation not yet authorized.
 
-## 1. Priority 1 — Verify stage progression gate
+## 1. Apply and checkpoint the Phase 4 documentation
 
-1. Run the read-only published-node audit against the dedicated test database.
-2. Confirm all 27 published node IDs match the shared stage mapping exactly once.
-3. Run `node --test apps/server/test/roadmap.stage-gating.test.js` and the full server suite after dependencies are installed.
-4. Verify the stage lock/unlock behavior in the authenticated UI.
+1. Extract this documentation ZIP into the repository root so its `docs/` directory replaces the existing `docs/` files.
+2. Run `git diff --check` and review `git diff -- docs/`.
+3. Confirm `docs/PHASE3_FINAL_CLOSURE_RECORD.md` has zero changes; its original contents are preserved in this package.
+4. Confirm all updated status claims match the owner-reported test/build/UAT evidence.
+5. Commit the Phase 4 code/test changes and documentation as appropriate, and create the release tag/checkpoint following the repository's existing Git conventions. The ZIP preparation itself does not create a Git commit or tag.
 
-**Exit condition:** Published graph mapping and stage progression behavior pass with no curriculum or progress changes.
+## 2. Prepare the Phase 5 plan and obtain owner approval
 
-## 2. Priority 2 — Isolate lifecycle testing
+Before touching Phase 5 code, present a plan covering:
 
-1. Configure a dedicated `TB_TEST_MONGODB_URI`.
-2. Confirm it points to an isolated test database.
-3. Verify actual connected database name at runtime.
-4. Keep explicit test-write safeguards.
-5. Confirm fixtures are cleaned after successful and failed runs.
+- Existing Phase 5 modules/files that are already present and must remain in place.
+- The exact remaining features/gaps proposed for the next Phase 5 increment; no duplicate implementation.
+- PDF/DOCX parsing, JD analysis, content optimization, cover-letter generation/export, dependencies and test gaps.
+- The `expectedCurrentVersionNumber` decision: enforced optimistic concurrency (with a defined conflict response and tests) or informational metadata (with the contract/UI behavior documented accordingly).
+- A phase checklist with automated checks, runtime/AI integration checks, database integration coverage, browser UAT, security/ownership checks and release evidence.
 
-**Exit condition:** Lifecycle tests consistently use the dedicated isolated test database.
+**Approval gate:** Do not start Phase 5 implementation until the owner has reviewed and explicitly approved the written plan and concurrency decision.
 
-## 3. Priority 3 — Complete CareerGoal lifecycle
+## 3. After approval only: inspect, preserve, then implement
 
-1. Run the new CareerGoal integration test against the dedicated test DB.
-2. Verify create/select behavior against approved role and published role-path version.
-3. Verify retrieval after refresh/re-entry and superseded history.
-4. Verify ownership isolation.
-5. Record test evidence.
+Reinspect the current branch and codebase immediately before implementation. Keep already implemented Phase 5 modules and features where they are; do not overwrite, break, duplicate or relocate them. Implement only the remaining approved scope, with each change's reason and impact documented.
 
-**Exit condition:** CareerGoal persistence and retrieval pass agreed acceptance scenarios.
+## 4. Phase 5 verification rules
 
-## 4. Priority 4 — Verify roadmap activity lifecycle
-
-Verify the implemented sequence and actual service rules:
-1. Activity start.
-2. Evidence submission.
-3. Activity completion.
-4. Progress persistence.
-5. Milestone unlocking.
-
-For each operation, verify authorization/ownership, validation, expected state transition, database persistence, reload/re-entry behavior and rejection of invalid transitions. Do not invent state names or rules; derive them from current implementation and approved graph policy.
-
-## 5. Priority 5 — Verify Dashboard synchronization
-
-1. Start an eligible activity.
-2. Submit required evidence where applicable.
-3. Complete the activity under implemented rules.
-4. Reload/revisit Dashboard.
-5. Verify activity, skill, project, milestone and progress indicators reflect persisted data.
-6. Verify Career Momentum and next-step recommendations update from actual state.
-
-**Exit condition:** Dashboard reflects persisted lifecycle progress, not stale or fabricated values.
-
-## 6. Priority 6 — Regression and release gate
-
-Run from project root:
-
-```powershell
-npm run check
-npm test --workspace apps/server
-npm run test:lifecycle:dev --workspace apps/server
-```
-
-Use the dedicated test URI and approved safeguards before lifecycle tests. Record command/environment, connected database name (never URI), pass/fail totals, fixture cleanup and skipped/blocked tests.
-
-## 7. Preserve published content
-
-Do not modify approved Full Stack Developer Global v1 curriculum, role path or graph while completing lifecycle work unless a separately reviewed defect requires a controlled content revision.
-
-## 8. Final lifecycle acceptance
-
-Close lifecycle work only when CareerGoal persistence, activity start, evidence submission, activity completion, progress persistence, milestone unlocking and Dashboard auto-refresh each have passing evidence.
-
-Production deployment readiness remains a separate review covering production configuration, security, privacy, operations, backup/restore, monitoring and TLS.
+- Run targeted server checks/tests and the full relevant server suite.
+- Run root `npm run build`; report the `> 500 kB` chunk warning separately as non-blocking unless the build actually fails.
+- Verify dependency/lockfile consistency and use the approved environment for runtime/AI/MongoDB/PDF checks.
+- Complete UAT against the approved checklist. Do not mark an item passed without recorded evidence, and keep untested cases explicitly pending.

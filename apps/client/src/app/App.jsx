@@ -4,6 +4,8 @@ import { ConfigurationPage, PageLoader } from '../components/Feedback.jsx';
 import AuthPage from '../features/auth/AuthPage.jsx';
 import DashboardPage from '../features/dashboard/DashboardPage.jsx';
 import RoadmapPage from '../features/roadmap/RoadmapPage.jsx';
+import ResumeListPage from '../features/resumes/ResumeListPage.jsx';
+import ResumeStudioPage from '../features/resumes/ResumeStudioPage.jsx';
 import OnboardingPage from '../features/onboarding/OnboardingPage.jsx';
 import ProfilePage from '../features/profile/ProfilePage.jsx';
 import IndustryLibraryPage from '../features/industries/IndustryLibraryPage.jsx';
@@ -72,6 +74,9 @@ export default function App({ configurationError }) {
         <Route path="/industries" element={<IndustryLibraryPage />} />
         <Route path="/roles" element={<RoleMarketplacePage />} />
         <Route path="/roadmap" element={<RoadmapPage />} />
+        <Route path="/resumes" element={<ResumeListPage />} />
+        <Route path="/resumes/new" element={<ResumeStudioPage />} />
+        <Route path="/resumes/:resumeId" element={<ResumeStudioPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

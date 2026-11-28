@@ -1,0 +1,1865 @@
+/*
+ * Resume Studio tab-layout corrections.
+ * The Content tab owns an internal section-navigation + editor grid.
+ * The other tabs do not render section navigation, so their panel must
+ * collapse that internal grid to one full-width column.
+ */
+
+.tb-resume-studio-page .tb-resume-studio-workspace {
+  min-width: 0;
+}
+
+.tb-resume-studio-page .tb-resume-studio-workspace.is-secondary-tab {
+  grid-template-columns: minmax(460px, 1fr) minmax(460px, 1fr);
+  align-items: stretch;
+}
+
+.tb-resume-studio-page .tb-resume-editor-column {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.tb-resume-studio-page .tb-resume-editor-column.is-secondary-tab {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.tb-resume-studio-page .tb-resume-editor-column.is-secondary-tab > .tb-resume-tab-panel,
+.tb-resume-studio-page .tb-resume-editor-column.is-secondary-tab > .tb-resume-readonly-note {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.tb-resume-studio-page .tb-resume-tab-panel {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+/* Design & layout: responsive cards and controls with intrinsic minimums. */
+.tb-resume-studio-page .tb-resume-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: stretch;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+}
+
+.tb-resume-studio-page .tb-resume-template-option {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  justify-items: start;
+  align-content: start;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.tb-resume-studio-page .tb-resume-template-option strong,
+.tb-resume-studio-page .tb-resume-template-option small {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.tb-resume-studio-page .mini-paper {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tb-resume-studio-page .tb-resume-design-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+}
+
+.tb-resume-studio-page .tb-resume-design-controls label {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.tb-resume-studio-page .tb-resume-design-controls select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Tailor to a role: allow long role names and descriptions to wrap. */
+.tb-resume-studio-page .tb-resume-role-list,
+.tb-resume-studio-page .tb-resume-role-path-preview {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.tb-resume-studio-page .tb-resume-role-list {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.tb-resume-studio-page .tb-resume-role-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tb-resume-studio-page .tb-resume-role-list button strong,
+.tb-resume-studio-page .tb-resume-role-list button small,
+.tb-resume-studio-page .tb-resume-role-path-preview strong,
+.tb-resume-studio-page .tb-resume-role-path-preview p,
+.tb-resume-studio-page .tb-resume-role-path-preview li {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Version history: reserve text space and let every metadata column wrap. */
+.tb-resume-studio-page .tb-resume-version-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tb-resume-studio-page .tb-resume-version-list button {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) minmax(52px, auto);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.tb-resume-studio-page .tb-resume-version-list .version-number,
+.tb-resume-studio-page .tb-resume-version-list .version-info,
+.tb-resume-studio-page .tb-resume-version-list .version-template {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.tb-resume-studio-page .tb-resume-version-list .version-info small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the secondary-tab two-column studio balanced only when it fits. */
+@media (max-width: 980px) {
+  .tb-resume-studio-page .tb-resume-studio-workspace.is-secondary-tab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tb-resume-studio-page .tb-resume-studio-workspace.is-secondary-tab .tb-resume-editor-column {
+    order: 1;
+  }
+
+  .tb-resume-studio-page .tb-resume-studio-workspace.is-secondary-tab .tb-resume-preview-column {
+    order: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .tb-resume-studio-page .tb-resume-editor-column.is-content-tab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tb-resume-studio-page .tb-resume-template-grid,
+  .tb-resume-studio-page .tb-resume-design-controls {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .tb-resume-studio-page .tb-resume-version-list button {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .tb-resume-studio-page .tb-resume-version-list .version-template {
+    grid-column: 2;
+  }
+}
+
+/*
+ * A4 paper preview.
+ *
+ * The paper itself is not absolutely positioned or given a fixed height.
+ * CSS zoom keeps the preview at the selected scale while retaining natural
+ * document height, so longer resumes can continue below the first A4 page.
+ */
+
+.tb-resume-studio-page .tb-resume-preview-column .tb-resume-paper-viewport {
+  display: block !important;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  max-height: none !important;
+  height: auto !important;
+  padding: 15px 10px 28px;
+  overflow: visible !important;
+  box-sizing: border-box;
+  scrollbar-gutter: stable;
+}
+
+.tb-resume-studio-page .tb-resume-paper-scale-frame {
+  position: relative;
+  width: calc(210mm * var(--resume-preview-zoom, .82));
+  min-width: 0;
+  height: auto !important;
+  min-height: 0;
+  margin: 0 auto;
+  overflow: visible !important;
+}
+
+.tb-resume-studio-page .tb-resume-paper-scale-frame > .tb-resume-paper {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  display: block;
+  width: 210mm;
+  min-height: 297mm;
+  height: auto !important;
+  margin: 0;
+  transform: none !important;
+  transform-origin: top left;
+  zoom: var(--resume-preview-zoom, .82);
+  box-sizing: border-box;
+  overflow: visible !important;
+}
+
+@media (max-width: 930px) {
+  .tb-resume-studio-page .tb-resume-preview-column .tb-resume-paper-viewport {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .tb-resume-studio-page .tb-resume-preview-column .tb-resume-paper-viewport {
+    min-height: 0;
+    justify-content: initial;
+    padding: 12px 6px 20px;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .tb-resume-studio-page .tb-resume-paper-scale-frame {
+    margin-right: auto;
+    margin-left: auto;
+  }
+}
+
+/* Modal action styling. */
+.tb-resume-modal .tb-resume-primary-button.danger {
+  border-color: #A83F4A;
+  color: #fff;
+  background: #B84D58;
+  box-shadow: 0 5px 14px rgba(184, 77, 88, .16);
+}
+
+.tb-resume-modal .tb-resume-primary-button.danger:hover:not(:disabled) {
+  background: #963B45;
+}
+
+/* Base design system shared by the six resume templates. */
+.tb-resume-studio-page .tb-resume-paper-scale-frame > .tb-resume-paper {
+  --resume-accent: #24364b;
+  --resume-body-font: Arial, Helvetica, sans-serif;
+  --resume-heading-font: Arial, Helvetica, sans-serif;
+  --resume-section-rule: #dfe3ea;
+  --resume-page-padding-x: 18mm;
+  --resume-page-padding-top: 17mm;
+  --resume-page-padding-bottom: 18mm;
+
+  padding:
+    var(--resume-page-padding-top)
+    var(--resume-page-padding-x)
+    var(--resume-page-padding-bottom) !important;
+
+  font-family: var(--resume-body-font);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #394150;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(27, 35, 50, .14);
+}
+
+.tb-resume-paper {
+  --resume-accent: #24364b;
+  --resume-body-font: Arial, Helvetica, sans-serif;
+  --resume-heading-font: Arial, Helvetica, sans-serif;
+  --resume-section-rule: #dfe3ea;
+  --resume-page-padding-x: 18mm;
+  --resume-page-padding-top: 17mm;
+  --resume-page-padding-bottom: 18mm;
+
+  color: #394150;
+  background: #fff;
+  font-family: var(--resume-body-font);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.tb-resume-paper.accent-navy {
+  --resume-accent: #24364b;
+}
+
+.tb-resume-paper.accent-purple {
+  --resume-accent: #6548c7;
+}
+
+.tb-resume-paper.accent-charcoal {
+  --resume-accent: #394150;
+}
+
+.tb-resume-paper.accent-teal {
+  --resume-accent: #147d83;
+}
+
+.tb-resume-paper.accent-burgundy {
+  --resume-accent: #873d58;
+}
+
+.tb-resume-paper.accent-forest {
+  --resume-accent: #35684e;
+}
+
+.tb-resume-paper.accent-slate {
+  --resume-accent: #64748b;
+}
+
+.tb-resume-paper.accent-black {
+  --resume-accent: #171717;
+}
+
+.tb-resume-paper.font-sans {
+  --resume-body-font: Arial, Helvetica, sans-serif;
+  --resume-heading-font: Arial, Helvetica, sans-serif;
+}
+
+.tb-resume-paper.font-serif {
+  --resume-body-font: Georgia, 'Times New Roman', serif;
+  --resume-heading-font: Georgia, 'Times New Roman', serif;
+}
+
+.tb-resume-paper.font-mono-accent {
+  --resume-body-font: Arial, Helvetica, sans-serif;
+  --resume-heading-font: 'Courier New', monospace;
+}
+
+/* Density selector values. */
+.tb-resume-paper.density-compact {
+  font-size: 9.5px;
+  line-height: 1.34;
+}
+
+.tb-resume-paper.density-standard {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.tb-resume-paper.density-comfortable {
+  font-size: 12px;
+  line-height: 1.62;
+}
+
+/* Density affects document rhythm as well as font size. */
+.tb-resume-paper.density-compact .tb-resume-paper-header {
+  padding-bottom: 8px;
+}
+
+.tb-resume-paper.density-compact .tb-resume-paper-section {
+  margin-top: 9px;
+}
+
+.tb-resume-paper.density-compact .tb-resume-paper-entry {
+  margin-bottom: 5px;
+}
+
+.tb-resume-paper.density-standard .tb-resume-paper-header {
+  padding-bottom: 13px;
+}
+
+.tb-resume-paper.density-standard .tb-resume-paper-section {
+  margin-top: 15px;
+}
+
+.tb-resume-paper.density-standard .tb-resume-paper-entry {
+  margin-bottom: 9px;
+}
+
+.tb-resume-paper.density-comfortable .tb-resume-paper-header {
+  padding-bottom: 17px;
+}
+
+.tb-resume-paper.density-comfortable .tb-resume-paper-section {
+  margin-top: 20px;
+}
+
+.tb-resume-paper.density-comfortable .tb-resume-paper-entry {
+  margin-bottom: 13px;
+}
+
+.tb-resume-paper.line-tight {
+  line-height: 1.28;
+}
+
+.tb-resume-paper.line-normal {
+  line-height: 1.5;
+}
+
+.tb-resume-paper.line-relaxed {
+  line-height: 1.72;
+}
+
+.tb-resume-paper.margins-narrow {
+  --resume-page-padding-x: 12mm;
+  --resume-page-padding-top: 12mm;
+  --resume-page-padding-bottom: 14mm;
+}
+
+.tb-resume-paper.margins-standard {
+  --resume-page-padding-x: 18mm;
+  --resume-page-padding-top: 17mm;
+  --resume-page-padding-bottom: 18mm;
+}
+
+.tb-resume-paper.margins-wide {
+  --resume-page-padding-x: 24mm;
+  --resume-page-padding-top: 21mm;
+  --resume-page-padding-bottom: 22mm;
+}
+
+/* Shared resume header. */
+.tb-resume-paper .tb-resume-paper-header {
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--resume-section-rule);
+}
+
+.tb-resume-paper .tb-resume-paper-header h1 {
+  margin: 0;
+  color: #172033;
+  font-family: var(--resume-heading-font);
+  font-size: 25px;
+  line-height: 1.12;
+  letter-spacing: -.45px;
+  font-weight: 800;
+}
+
+.tb-resume-paper .tb-resume-paper-role {
+  margin: 5px 0 0;
+  color: var(--resume-accent);
+  font-family: var(--resume-heading-font);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tb-resume-paper .tb-resume-paper-contact {
+  margin: 6px 0 0;
+  color: #697386;
+  font-size: 8.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Sections and section content. */
+.tb-resume-paper .tb-resume-paper-body {
+  display: block;
+  min-width: 0;
+  height: auto;
+  overflow: visible;
+}
+
+.tb-resume-paper .tb-resume-paper-section-slot {
+  min-width: 0;
+  margin-bottom: 4pt;
+}
+
+.tb-resume-paper .tb-resume-paper-section {
+  min-width: 0;
+  margin-top: 15px;
+  break-inside: auto;
+  page-break-inside: auto;
+}
+
+.tb-resume-paper .tb-resume-paper-section h3 {
+  margin: 0 0 7px;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--resume-section-rule);
+  color: var(--resume-accent);
+  font-family: var(--resume-heading-font);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.tb-resume-paper .tb-resume-paper-section p {
+  margin: 3px 0 5px;
+  color: #394150;
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+
+.tb-resume-paper .tb-resume-paper-entry {
+  min-width: 0;
+  margin: 0 0 9px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.tb-resume-paper .paper-entry-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tb-resume-paper .paper-entry-heading strong,
+.tb-resume-paper .tb-resume-paper-entry > strong {
+  min-width: 0;
+  color: #263142;
+  font-family: var(--resume-heading-font);
+  font-size: 1.02em;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.tb-resume-paper .paper-entry-heading span {
+  flex: 0 0 auto;
+  color: #586273;
+  font-size: .88em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tb-resume-paper .tb-resume-paper-entry ul {
+  margin: 4px 0 0;
+  padding-left: 15px;
+  color: #394150;
+  font-size: .94em;
+  line-height: inherit;
+}
+
+.tb-resume-paper .tb-resume-paper-entry li {
+  margin: 2px 0;
+  padding-left: 2px;
+  overflow-wrap: anywhere;
+}
+
+.tb-resume-paper .tb-resume-paper-skill-groups p {
+  margin: 2px 0 5px;
+}
+
+.tb-resume-paper .tb-resume-paper-skill-groups strong {
+  color: #263142;
+}
+
+.tb-resume-paper .tb-resume-paper-footer {
+  position: static;
+  margin-top: 12px;
+  padding-top: 5px;
+  border-top: 1px solid #edf0f3;
+  color: #9299a5;
+  font-size: 8px;
+  text-align: center;
+}
+
+.tb-resume-paper .paper-placeholder {
+  color: #a1a6b0;
+  font-style: italic;
+}
+
+/* Classic ATS: restrained serif name and traditional section rules. */
+.tb-resume-paper.template-classic-ats {
+  --resume-section-rule: #cfd4dc;
+}
+
+.tb-resume-paper.template-classic-ats .tb-resume-paper-header h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 25px;
+  letter-spacing: 0;
+}
+
+.tb-resume-paper.template-classic-ats .tb-resume-paper-section h3 {
+  color: #202b3c;
+  border-bottom: 1px solid #aeb6c2;
+}
+
+/* Modern Engineering: clear accent line and left-marked section headings. */
+.tb-resume-paper.template-modern-engineering .tb-resume-paper-header {
+  border-bottom: 2px solid var(--resume-accent);
+}
+
+.tb-resume-paper.template-modern-engineering .tb-resume-paper-header h1 {
+  font-family: var(--resume-heading-font);
+  letter-spacing: -.8px;
+}
+
+.tb-resume-paper.template-modern-engineering .tb-resume-paper-section h3 {
+  padding: 2px 0 2px 7px;
+  border: 0;
+  border-left: 3px solid var(--resume-accent);
+}
+
+/* Executive Minimal: larger serif-like hierarchy and generous whitespace. */
+.tb-resume-paper.template-executive-minimal {
+  --resume-page-padding-x: 22mm;
+  --resume-page-padding-top: 23mm;
+  --resume-page-padding-bottom: 22mm;
+}
+
+.tb-resume-paper.template-executive-minimal .tb-resume-paper-header h1 {
+  font-size: 29px;
+  font-weight: 700;
+  letter-spacing: -.8px;
+}
+
+.tb-resume-paper.template-executive-minimal .tb-resume-paper-section {
+  margin-top: 20px;
+}
+
+.tb-resume-paper.template-executive-minimal .tb-resume-paper-section h3 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid #cbd1d9;
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+
+/* Compact Tech: smaller type and tighter entry rhythm. */
+.tb-resume-paper.template-compact-tech {
+  --resume-page-padding-x: 13mm;
+  --resume-page-padding-top: 12mm;
+  --resume-page-padding-bottom: 14mm;
+}
+
+.tb-resume-paper.template-compact-tech .tb-resume-paper-header {
+  padding-bottom: 8px;
+}
+
+.tb-resume-paper.template-compact-tech .tb-resume-paper-header h1 {
+  font-size: 22px;
+}
+
+.tb-resume-paper.template-compact-tech .tb-resume-paper-section {
+  margin-top: 10px;
+}
+
+.tb-resume-paper.template-compact-tech .tb-resume-paper-entry {
+  margin-bottom: 6px;
+}
+
+.tb-resume-paper.template-compact-tech .tb-resume-paper-section h3 {
+  margin-bottom: 4px;
+  padding-bottom: 3px;
+}
+
+/* Graduate / Fresher: education-first hierarchy is supplied by the component. */
+.tb-resume-paper.template-graduate-fresher .tb-resume-paper-header {
+  border-bottom: 2px solid var(--resume-accent);
+}
+
+.tb-resume-paper.template-graduate-fresher .tb-resume-paper-section h3 {
+  color: var(--resume-accent);
+}
+
+/* Accent Top Banner: full-width accent header with a single-column body. */
+.tb-resume-paper.template-accent-sidebar-top .tb-resume-paper-header {
+  margin:
+    calc(-1 * var(--resume-page-padding-top))
+    calc(-1 * var(--resume-page-padding-x))
+    0;
+
+  padding:
+    var(--resume-page-padding-top)
+    var(--resume-page-padding-x)
+    14px;
+
+  border: 0;
+  color: #fff;
+  background: var(--resume-accent);
+}
+
+.tb-resume-paper.template-accent-sidebar-top .tb-resume-paper-header h1,
+.tb-resume-paper.template-accent-sidebar-top .tb-resume-paper-role,
+.tb-resume-paper.template-accent-sidebar-top .tb-resume-paper-contact {
+  color: #fff;
+}
+
+.tb-resume-paper.template-accent-sidebar-top .tb-resume-paper-contact {
+  opacity: .9;
+}
+
+.tb-resume-paper.template-accent-sidebar-top .tb-resume-paper-section h3 {
+  border-bottom: 1px solid #d8dde5;
+  color: var(--resume-accent);
+}
+
+/* Design tab. */
+.tb-resume-design-tab {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.tb-resume-design-tab > h2 {
+  margin: -9px 0 0;
+  color: #302b49;
+  font: 800 18px Manrope, sans-serif;
+}
+
+.tb-resume-design-tab > p {
+  margin: -11px 0 0;
+  color: #817b91;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.tb-resume-template-group {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.tb-resume-template-grid-six {
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+}
+
+/* Template card and active state. */
+.tb-resume-studio-page .tb-resume-template-option {
+  position: relative;
+  justify-items: stretch;
+  align-content: start;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  border: 1px solid #e8e4ef;
+  border-radius: 12px;
+  color: #514b65;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color .16s ease,
+    box-shadow .16s ease,
+    background .16s ease,
+    transform .16s ease;
+}
+
+.tb-resume-studio-page .tb-resume-template-option:hover:not(:disabled) {
+  border-color: #b8addf;
+  background: #fcfbff;
+  transform: translateY(-1px);
+}
+
+.tb-resume-studio-page .tb-resume-template-option:focus-visible {
+  outline: 3px solid rgba(112, 83, 204, .25);
+  outline-offset: 2px;
+}
+
+.tb-resume-studio-page .tb-resume-template-option.selected {
+  border-color: #8a75d9;
+  background: #faf9ff;
+  box-shadow: 0 0 0 2px rgba(112, 83, 204, .1);
+}
+
+.tb-resume-studio-page .tb-resume-template-option:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.tb-resume-template-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tb-resume-template-copy > strong {
+  color: #40395b;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.tb-resume-template-copy > small {
+  color: #898397;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.tb-resume-template-selected {
+  display: inline-flex;
+  justify-self: start;
+  padding: 4px 8px;
+  border-radius: 20px;
+  color: #5b48ae;
+  background: #f1edff;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+/*
+ * Miniature template thumbnails.
+ * The six previews deliberately use different header, rule, spacing,
+ * and section-order treatments rather than sharing one generic wireframe.
+ */
+
+.tb-resume-template-preview {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  width: 100%;
+  max-width: 126px;
+  min-height: 166px;
+  margin: 0 auto;
+  padding: 12px 10px;
+  border: 1px solid #dfe3ea;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(25, 35, 52, .08);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.mini-paper-header {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #ccd2dc;
+}
+
+.mini-paper-name {
+  display: block;
+  width: 70%;
+  height: 6px;
+  border-radius: 2px;
+  background: #263142;
+}
+
+.mini-paper-role {
+  display: block;
+  width: 48%;
+  height: 3px;
+  border-radius: 2px;
+  background: #8d96a5;
+}
+
+.mini-paper-contact {
+  display: block;
+  width: 85%;
+  height: 2px;
+  border-radius: 2px;
+  background: #c6ccd5;
+}
+
+.mini-paper-section {
+  display: grid;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.mini-paper-section-title {
+  display: block;
+  width: 46%;
+  height: 4px;
+  border-bottom: 1px solid #aab2bf;
+  background: #d6dbe3;
+}
+
+.mini-paper-entry-title {
+  display: block;
+  width: 74%;
+  height: 3px;
+  border-radius: 2px;
+  background: #707b8b;
+}
+
+.mini-paper-line {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: #e0e4ea;
+}
+
+.mini-paper-line.long {
+  width: 100%;
+}
+
+.mini-paper-line.medium {
+  width: 78%;
+}
+
+.mini-paper-line.short {
+  width: 55%;
+}
+
+/* Classic ATS thumbnail: centered, traditional heading and full-width rules. */
+.tb-resume-template-preview.preview-classic {
+  padding-top: 15px;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.tb-resume-template-preview.preview-classic .mini-paper-header {
+  justify-items: center;
+}
+
+.tb-resume-template-preview.preview-classic .mini-paper-name {
+  width: 62%;
+  height: 7px;
+}
+
+.tb-resume-template-preview.preview-classic .mini-paper-section-title {
+  width: 100%;
+  height: 5px;
+  background: #c9ced6;
+  border-bottom-color: #9199a5;
+}
+
+/* Modern Engineering thumbnail: visible accent top line and left section bars. */
+.tb-resume-template-preview.preview-modern {
+  border-top: 5px solid #6548c7;
+}
+
+.tb-resume-template-preview.preview-modern .mini-paper-name {
+  background: #24364b;
+}
+
+.tb-resume-template-preview.preview-modern .mini-paper-section-title {
+  width: 65%;
+  height: 6px;
+  border: 0;
+  border-left: 3px solid #6548c7;
+  background: #e8e4f5;
+}
+
+/* Executive Minimal thumbnail: generous whitespace and delicate separators. */
+.tb-resume-template-preview.preview-executive {
+  gap: 8px;
+  padding: 21px 12px 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.tb-resume-template-preview.preview-executive .mini-paper-name {
+  width: 84%;
+  height: 8px;
+}
+
+.tb-resume-template-preview.preview-executive .mini-paper-section {
+  margin-top: 9px;
+  gap: 6px;
+}
+
+.tb-resume-template-preview.preview-executive .mini-paper-section-title {
+  width: 52%;
+  height: 4px;
+  background: transparent;
+  border-bottom: 1px solid #aeb6c2;
+}
+
+/* Compact Tech thumbnail: dense, closely spaced information blocks. */
+.tb-resume-template-preview.preview-compact {
+  min-height: 154px;
+  gap: 3px;
+  padding: 9px 9px;
+  border-top: 3px solid #147d83;
+}
+
+.tb-resume-template-preview.preview-compact .mini-paper-header {
+  gap: 3px;
+  padding-bottom: 5px;
+}
+
+.tb-resume-template-preview.preview-compact .mini-paper-section {
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.tb-resume-template-preview.preview-compact .mini-paper-section-title {
+  height: 3px;
+}
+
+/* Graduate / Fresher thumbnail: education and projects lead the page. */
+.tb-resume-template-preview.preview-graduate {
+  border-top: 4px solid #35684e;
+}
+
+.tb-resume-template-preview.preview-graduate .mini-paper-education {
+  order: 1;
+}
+
+.tb-resume-template-preview.preview-graduate .mini-paper-experience {
+  order: 4;
+}
+
+.tb-resume-template-preview.preview-graduate .mini-paper-summary {
+  order: 3;
+}
+
+.tb-resume-template-preview.preview-graduate .mini-paper-skills {
+  order: 2;
+}
+
+.tb-resume-template-preview.preview-graduate .mini-paper-section-title {
+  background: #e3eee7;
+  border-bottom-color: #35684e;
+}
+
+/* Accent Top Banner thumbnail: filled accent band at the top of the paper. */
+.tb-resume-template-preview.preview-banner {
+  padding-top: 0;
+}
+
+.tb-resume-template-preview.preview-banner .mini-paper-header {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-height: 37px;
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border: 0;
+  background: #24364b;
+}
+
+.tb-resume-template-preview.preview-banner .mini-paper-name,
+.tb-resume-template-preview.preview-banner .mini-paper-role,
+.tb-resume-template-preview.preview-banner .mini-paper-contact {
+  background: rgba(255, 255, 255, .9);
+}
+
+.tb-resume-template-preview.preview-banner .mini-paper-name {
+  width: 72%;
+  height: 6px;
+}
+
+.tb-resume-template-preview.preview-banner .mini-paper-role {
+  width: 51%;
+  opacity: .8;
+}
+
+.tb-resume-template-preview.preview-banner .mini-paper-contact {
+  width: 90%;
+  opacity: .65;
+}
+
+.tb-resume-template-preview.preview-banner .mini-paper-section-title {
+  border-bottom-color: #24364b;
+}
+
+/* Accent palette. */
+.tb-resume-design-group {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #eeeaf5;
+  min-width: 0;
+}
+
+.tb-resume-design-group h3 {
+  margin: 0;
+  color: #39334f;
+  font: 800 13px Manrope, sans-serif;
+}
+
+.tb-resume-design-group p {
+  margin: 4px 0 0;
+  color: #898397;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.tb-resume-design-controls-wide {
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+}
+
+.tb-resume-accent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  gap: 8px;
+}
+
+.tb-resume-accent-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e8e4ef;
+  border-radius: 8px;
+  color: #514b65;
+  background: #fff;
+  cursor: pointer;
+}
+
+.tb-resume-accent-option.selected {
+  border-color: #8a75d9;
+  background: #faf9ff;
+}
+
+.tb-resume-accent-option > span {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+
+.tb-resume-accent-option strong {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+
+/* Section ordering controls. */
+.tb-resume-section-order-list {
+  display: grid;
+  gap: 7px;
+}
+
+.tb-resume-section-order-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid #eeebf4;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.tb-resume-section-order-number {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 7px;
+  color: #6856b4;
+  background: #f2efff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tb-resume-section-order-row > strong {
+  color: #514b65;
+  font-size: 10px;
+}
+
+.tb-resume-section-order-row > div {
+  display: flex;
+  gap: 5px;
+}
+
+.tb-resume-section-order-row button {
+  width: 28px;
+  height: 27px;
+  border: 1px solid #e5e0ed;
+  border-radius: 6px;
+  color: #6a6290;
+  background: #fff;
+  cursor: pointer;
+}
+
+.tb-resume-section-order-row button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+/* Section visibility controls. */
+.tb-resume-visibility-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.tb-resume-visibility-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid #eeebf4;
+  border-radius: 8px;
+  color: #5c566e;
+  background: #fff;
+  font-size: 10px;
+}
+
+.tb-resume-visibility-option input {
+  accent-color: #6b55c8;
+}
+
+/* Custom-section editor controls. */
+.tb-resume-custom-add {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tb-resume-custom-add input {
+  min-width: 150px;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid #e4e0eb;
+  border-radius: 8px;
+}
+
+.tb-resume-custom-entry {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border: 1px dashed #e4dfed;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.tb-resume-text-button.danger {
+  color: #a04f58;
+}
+
+/* AI panel and result styling. */
+.tb-resume-ai-panel-wrap {
+  min-width: 0;
+}
+
+.tb-resume-ai-card {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid #ebe7f2;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 6px 22px rgba(45, 35, 77, .025);
+}
+
+.tb-resume-ai-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tb-resume-ai-heading h2 {
+  margin: 4px 0 5px;
+  color: #302b49;
+  font: 800 17px Manrope, sans-serif;
+}
+
+.tb-resume-ai-heading p {
+  max-width: 610px;
+  margin: 0;
+  color: #817b91;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-resume-ai-pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 5px 9px;
+  border: 1px solid #e4ddfb;
+  border-radius: 30px;
+  color: #6651b5;
+  background: #f8f6ff;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.tb-resume-ai-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tb-resume-ai-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.tb-resume-ai-form select,
+.tb-resume-ai-form input,
+.tb-resume-ai-form textarea,
+.tb-resume-cover-letter-editor input,
+.tb-resume-cover-letter-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.tb-resume-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #777187;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.tb-resume-consent input {
+  margin-top: 1px;
+  accent-color: #6e58ce;
+}
+
+.tb-resume-ai-inline-error {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid #f0d6d8;
+  border-radius: 8px;
+  color: #923e46;
+  background: #fff6f6;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.tb-resume-ai-empty {
+  margin: 0;
+  color: #8a8498;
+  font-size: 10px;
+}
+
+.tb-resume-jd-results {
+  display: grid;
+  gap: 16px;
+  padding-top: 15px;
+  border-top: 1px solid #eeeaf5;
+}
+
+.tb-resume-ats-score {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 15px;
+  border: 1px solid #e8e2f6;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #faf9ff, #fff);
+  text-align: center;
+}
+
+.tb-resume-ats-score > span {
+  color: #777187;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tb-resume-ats-score > strong {
+  color: #5c48b4;
+  font: 800 36px/1 Manrope, sans-serif;
+}
+
+.tb-resume-ats-score > strong small {
+  margin-left: 2px;
+  color: #9992ad;
+  font-size: 13px;
+}
+
+.tb-resume-ats-score p {
+  margin: 3px 0 0;
+  color: #918ba0;
+  font-size: 9px;
+}
+
+.tb-resume-score-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tb-resume-score-row {
+  display: grid;
+  gap: 6px;
+}
+
+.tb-resume-score-row > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #686277;
+  font-size: 10px;
+}
+
+.tb-resume-score-row strong {
+  color: #40395b;
+}
+
+.tb-resume-score-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #efedf5;
+}
+
+.tb-resume-score-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8b78dc, #5c49b4);
+}
+
+.tb-resume-score-explanations {
+  margin: 0;
+  padding-left: 17px;
+  color: #817b91;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.tb-resume-ai-result-section {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+
+.tb-resume-ai-result-section h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 9px;
+  margin: 0;
+  color: #40395b;
+  font: 800 11px Manrope, sans-serif;
+}
+
+.tb-resume-ai-result-section h3 span {
+  color: #817b91;
+}
+
+.tb-resume-keyword-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tb-resume-keyword-chips span {
+  padding: 5px 8px;
+  border: 1px solid #d4e9dd;
+  border-radius: 20px;
+  color: #276849;
+  background: #f2faf5;
+  font-size: 9px;
+}
+
+.tb-resume-missing-keyword-list,
+.tb-resume-red-flag-list,
+.tb-resume-suggestion-list {
+  display: grid;
+  gap: 7px;
+}
+
+.tb-resume-missing-keyword-list article,
+.tb-resume-suggestion-list article,
+.tb-resume-red-flag-list article {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #eeebf4;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.tb-resume-missing-keyword-list article > div,
+.tb-resume-suggestion-list article > div {
+  min-width: 0;
+}
+
+.tb-resume-missing-keyword-list strong,
+.tb-resume-suggestion-list strong,
+.tb-resume-red-flag-list strong {
+  display: block;
+  color: #48415f;
+  font-size: 10px;
+}
+
+.tb-resume-missing-keyword-list small,
+.tb-resume-suggestion-list small,
+.tb-resume-red-flag-list small {
+  display: block;
+  margin-top: 3px;
+  color: #938da1;
+  font-size: 9px;
+}
+
+.tb-resume-missing-keyword-list p,
+.tb-resume-suggestion-list p {
+  margin: 5px 0;
+  color: #797389;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.tb-resume-evidence-state {
+  display: inline-flex;
+  padding: 4px 7px;
+  border-radius: 20px;
+  color: #7a6470;
+  background: #f7f2f4;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.tb-resume-evidence-state.verified {
+  color: #28694e;
+  background: #eff9f3;
+}
+
+.tb-resume-evidence-state.not_verified {
+  color: #80612d;
+  background: #fff8eb;
+}
+
+.tb-resume-red-flag-list article {
+  display: grid;
+  gap: 4px;
+}
+
+.tb-resume-red-flag-list .severity-high {
+  border-color: #efd2d4;
+  background: #fff8f8;
+}
+
+.tb-resume-red-flag-list .severity-medium {
+  border-color: #f0e5cc;
+  background: #fffdf7;
+}
+
+.tb-resume-suggestion-list article {
+  align-items: center;
+}
+
+.tb-resume-ai-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tb-resume-ai-subtabs button {
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 1px solid #e8e3f0;
+  border-radius: 8px;
+  color: #6e687d;
+  background: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tb-resume-ai-subtabs button.active {
+  color: #5845b0;
+  border-color: #ddd5f8;
+  background: #f6f3ff;
+}
+
+.tb-resume-original-bullet {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid #c7bdea;
+  color: #6e687d;
+  background: #faf9fd;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-resume-ai-summary-note {
+  padding: 12px;
+  border: 1px solid #e9e4f2;
+  border-radius: 9px;
+  color: #706a82;
+  background: #faf9fd;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-resume-optimizer-result {
+  display: grid;
+  gap: 11px;
+  padding-top: 14px;
+  border-top: 1px solid #eeeaf5;
+}
+
+.tb-resume-optimizer-result > div {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #faf9fd;
+}
+
+.tb-resume-optimizer-result > div.proposed {
+  border: 1px solid #d8ecdf;
+  background: #f5fbf7;
+}
+
+.tb-resume-optimizer-result > div span {
+  color: #8a8498;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.tb-resume-optimizer-result > div p {
+  margin: 6px 0 0;
+  color: #48415f;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-resume-optimizer-result details {
+  color: #797389;
+  font-size: 9px;
+}
+
+.tb-resume-optimizer-result details ul {
+  padding-left: 18px;
+  line-height: 1.6;
+}
+
+.tb-resume-summary-options {
+  display: grid;
+  gap: 9px;
+  padding-top: 14px;
+}
+
+.tb-resume-summary-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e9e4f2;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.tb-resume-summary-option.selected {
+  border-color: #8a75d9;
+  background: #faf9ff;
+}
+
+.tb-resume-summary-option input {
+  margin-top: 3px;
+  accent-color: #6e58ce;
+}
+
+.tb-resume-summary-option strong {
+  color: #48415f;
+  font-size: 10px;
+}
+
+.tb-resume-summary-option p {
+  margin: 5px 0;
+  color: #686277;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-resume-summary-option small {
+  color: #9992a6;
+  font-size: 8px;
+}
+
+.tb-resume-copilot-panel {
+  display: grid;
+  gap: 15px;
+}
+
+.tb-resume-copilot-panel h2 {
+  margin: -8px 0 0;
+  color: #302b49;
+  font: 800 18px Manrope, sans-serif;
+}
+
+.tb-resume-copilot-panel > p {
+  margin: -9px 0 0;
+  color: #817b91;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.tb-resume-copilot-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.tb-resume-copilot-actions article {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #eeebf4;
+  border-radius: 9px;
+}
+
+.tb-resume-copilot-actions article > div {
+  min-width: 0;
+}
+
+.tb-resume-copilot-actions strong {
+  color: #40395b;
+  font-size: 10px;
+}
+
+.tb-resume-copilot-actions p {
+  margin: 4px 0 0;
+  color: #817b91;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.tb-resume-cover-letter-modal {
+  width: min(820px, 100%);
+  max-height: min(90vh, 900px);
+  overflow: auto;
+}
+
+.tb-resume-cover-letter-modal form,
+.tb-resume-cover-letter-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.tb-resume-cover-letter-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  color: #777187;
+  font-size: 9px;
+}
+
+.tb-resume-file-selected {
+  margin: -4px 0 0;
+  color: #777187;
+  font-size: 9px;
+}
+
+/* Print: restore actual A4 dimensions and allow natural page breaks. */
+@media print {
+  .tb-resume-studio-page .tb-resume-preview-column .tb-resume-paper-viewport {
+    display: block !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .tb-resume-studio-page .tb-resume-paper-scale-frame {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  .tb-resume-studio-page .tb-resume-paper-scale-frame > .tb-resume-paper {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+    zoom: 1 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+
+  .tb-resume-paper .tb-resume-paper-section {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .tb-resume-paper .tb-resume-paper-entry {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .tb-resume-paper .tb-resume-paper-footer {
+    position: static;
+  }
+}
+
+@media (max-width: 680px) {
+  .tb-resume-ai-form-grid,
+  .tb-resume-score-breakdown {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tb-resume-ai-heading,
+  .tb-resume-copilot-actions article,
+  .tb-resume-suggestion-list article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tb-resume-ai-card {
+    padding: 13px;
+  }
+
+  .tb-resume-accent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tb-resume-template-grid-six {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tb-resume-cover-letter-modal {
+    max-height: 94vh;
+  }
+}
+
+@media (max-width: 420px) {
+  .tb-resume-template-grid-six {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tb-resume-template-preview {
+    max-width: 145px;
+  }
+
+  .tb-resume-paper-scale-frame {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}

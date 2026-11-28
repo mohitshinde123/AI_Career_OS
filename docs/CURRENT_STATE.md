@@ -1,67 +1,46 @@
-# TalentBridge — Current System State
+# Current Codebase State
 
-**Snapshot date:** 11 November 2026
+- **Date:** 2026-11-28
+- **Project:** TalentBridge_Phase1
 
-## 1. Summary
+## Verified Phase 4 Baseline
 
-TalentBridge has a working foundation, Marketplace and published Full Stack Developer (Global) role-path content. Roadmap experience and Dashboard analytics corrections are complete. Candidate-specific lifecycle behavior remains under implementation and testing.
+The following results were reported by the project owner for the current repository:
 
-## 2. Capability matrix
+- **Server check:** `npm run check --workspace apps/server` passed.
+- **Server tests:** `npm test --workspace apps/server` passed `57/57` tests (`0` failures, `0` skips).
+- **Route and CORS baseline:** 26 `/resumes` routes are represented in the route regression test; `requireAuth` precedes the upload middleware on the resume import route; CORS allows `PATCH` for rename.
+- **Client build:** Root `npm run build` succeeds with exit code `0`; Vite reports the known non-blocking `> 500 kB` client chunk warning.
+- **Resume Studio UAT:** Create/list/load/edit/autosave/refresh/rename/duplicate/archive; manual version save and restore; two-account isolation; profile/roadmap import; tested template and density configurations; one-page PDF export; and direct current-draft PDF export were reported passing.
 
-| Domain | State |
-|---|---|
-| Clerk authentication | **Completed** |
-| Onboarding | **Completed** |
-| Profile management and persistence | **Completed** |
-| MongoDB Atlas integration | **Completed** |
-| Health endpoints | **Completed** |
-| Protected APIs | **Completed** |
-| Validation/security middleware | **Completed** |
-| Industry catalogue | **Completed** |
-| Role catalogue | **Completed** |
-| Marketplace APIs/UI | **Completed** |
-| Role details and roadmap previews | **Completed** |
-| Published role-path retrieval | **Completed** |
-| Career goal selection APIs | **Completed** |
-| CareerGoal create/select/history persistence | **Implemented; integration verification pending** |
-| Full Stack Developer Global v1 publication | **Completed** |
-| 23 skills and 23 requirements | **Published/imported** |
-| 27 nodes and 53 edges | **Approved/published graph** |
-| Publication audit | **34/34 passed** |
-| Roadmap career-journey redesign | **Completed** |
-| Server-authoritative stage progression gating (Full Stack Developer Global v1) | **Implemented; verification pending** |
-| Dashboard analytics correction | **Resolved** |
-| Activity/evidence/completion lifecycle | **In Progress** |
-| Progress persistence | **In Progress** |
-| Milestone unlocking | **In Progress** |
-| Dashboard progress auto-refresh | **In Progress** |
-| Dedicated lifecycle test DB URI | **Pending** |
+## Resume Studio Behavior Recorded
 
-## 3. Published roadmap content
+- Draft autosave is debounced at `850 ms` and does not itself create immutable `ResumeVersion` snapshots.
+- Explicit Save Version and restore create numbered immutable snapshots.
+- Direct draft PDF export uses `GET /resumes/:resumeId/export.pdf` without forcing a version snapshot.
+- `layout.density` supports `compact`, `standard`, and `comfortable`.
+- Date validation supports `YYYY` and `YYYY-MM` and rejects malformed/inverted ranges.
+- Roadmap/profile prefill/import and owner isolation were included in the reported UAT.
 
-Role Path: Full Stack Developer (Global), Version 1. Graph: Global Version 1. Skills: 23 published. Role-skill requirements: 23 imported. Nodes: 27 approved. Edges: 53 approved. Graph validation passed. Publication transaction committed. Marketplace filters satisfied and visibility confirmed. Publication audit: 34/34 passed.
+## Phase 5 Modules Already Present
 
-## 4. Dashboard baseline
+The supplied code handoff already contains Phase 5 Step 2 server modules and related client components for resume import, JD analysis, content optimization, cover-letter generation and cover-letter PDF export. Their presence is not Phase 5 acceptance and does not authorize new implementation.
 
-| Metric | Value |
-|---|---:|
-| Activities | 0/27 |
-| Skills | 0/23 |
-| Projects | 0/1 |
-| Milestones | 0/3 |
+The handoff's root `package-lock.json` is lockfile v3 and contains entries matching the declared server dependency versions for `@google/genai`, `pdfkit`, `multer`, `mammoth`, and `pdf-parse`. The earlier Phase 5 report's lockfile-not-regenerated note is therefore historical, not a current dependency-absence blocker. This documentation reconciliation does not claim that `npm ci` was run here.
 
-Analytics mapping and undefined values have been fixed. The baseline is not proof that later progress transitions automatically update every widget.
+## Phase 5 Cover-Letter Concurrency State
 
-## 5. Latest recorded test evidence
+- The client flushes the current draft and sends `expectedCurrentVersionNumber` with the cover-letter request.
+- The server cover-letter service reads `Resume.draftContent` and reports `currentVersionNumber` as `sourceVersionNumber` metadata.
+- The service does not currently compare the requested `expectedCurrentVersionNumber` with the persisted version number. The enforce-vs-metadata decision remains open for Phase 5 readiness review.
 
-Previously recorded on 1 November 2026: project check passed; server tests 26 passed/0 failed; roadmap lifecycle integration test 1 passed/0 failed; connected database name confirmed as `test`; temporary fixtures cleaned up.
+## Phase Boundaries
 
-11 November source-build check: server JavaScript syntax checks passed; graph and stage-gating unit tests passed 18/18. Full suite and frontend build were blocked because dependency installation did not complete.
+- **Phase 2:** Marketplace/career-discovery implementation is complete. Its earlier CareerGoal lifecycle verification caveat was superseded by the candidate-lifecycle acceptance recorded in the Phase 3 acceptance documents. No separate Phase 2 final closure record is asserted.
+- **Phase 3:** Formally closed on 13 November 2026. Its final closure record is preserved unchanged.
+- **Phase 4:** Formally closed on 28 November 2026 for the documented Resume Studio scope.
+- **Phase 5:** Existing Step 2 modules remain in the codebase; additional Phase 5 work is not approved until a plan/scope/checklist and concurrency decision are presented and explicitly approved.
 
-## 6. Stage progression gate
+## Evidence Provenance
 
-CareerGoal selection and profile synchronization now run in one MongoDB transaction; a dedicated test covers creation, idempotent selection, superseding history and owner isolation. The approved seven-stage mapping is shared between client and server. Server runtime validation rejects missing, duplicate or unassigned graph nodes. Stage N opens only when all activities in Stage N−1 are explicitly `completed`. Existing in-progress/completed/verified states are preserved. No database migration or curriculum/graph changes are introduced. Six focused stage-gating unit tests and server syntax checks pass; live graph comparison and full-suite verification remain pending. See `STAGE_PROGRESSION_GATING.md`.
-
-## 7. Boundaries
-
-Do not claim full lifecycle acceptance, a dedicated test database URI or production readiness. Do not infer undocumented API paths, data fields or transaction guarantees.
+Build, test and browser/database UAT results above are owner-reported results. They were not re-executed as part of this documentation-only ZIP preparation. Coverage statements are intentionally limited to the cases reported as tested.

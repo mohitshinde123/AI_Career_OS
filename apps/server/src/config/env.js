@@ -13,6 +13,9 @@ const envSchema = z.object({
   CLERK_SECRET_KEY: z.string().trim().min(1, 'CLERK_SECRET_KEY is required'),
   CLERK_PUBLISHABLE_KEY: z.string().trim().min(1, 'CLERK_PUBLISHABLE_KEY is required'),
   CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
+  GEMINI_API_KEY: z.string().trim().optional().default(''),
+  GROQ_API_KEY: z.string().trim().min(1).optional(),
+  GROQ_MODEL: z.string().trim().default('llama-3.3-70b-versatile'),
 });
 
 const parsed = envSchema.safeParse(process.env);

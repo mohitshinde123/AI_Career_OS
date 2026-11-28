@@ -1,57 +1,29 @@
-# TalentBridge — Current Blockers
+# Current Blockers
 
-**Last updated:** 11 November 2026
+- **Date:** 2026-11-28
+- **Project:** TalentBridge_Phase1
 
-## 1. Active blockers and open verification
+## Phase 4 — Resume Studio
 
-| Item | Status | Required outcome |
-|---|---|---|
-| CareerGoal transactional integration test | **Pending execution** | Run create/select/history/ownership test against dedicated test DB |
-| Activity start flow | **In Progress** | Verify valid start transition and persisted state |
-| Evidence submission flow | **In Progress** | Verify submission, validation and persisted evidence |
-| Activity completion flow | **In Progress** | Verify completion transition and applicable rules |
-| Progress persistence | **In Progress** | Verify progress survives reload/re-entry |
-| Milestone unlocking | **In Progress** | Verify milestone eligibility and unlock behavior |
-| Dashboard auto-refresh | **In Progress** | Verify Dashboard reflects persisted lifecycle changes |
-| Lifecycle testing | **In Progress** | Complete lifecycle acceptance coverage |
-| Dedicated lifecycle test database | **Pending** | Configure and verify `TB_TEST_MONGODB_URI` |
-| Stage gate live graph verification | **Pending** | Compare all 27 persisted node IDs against the shared seven-stage mapping |
-| Full automated suite / frontend build | **Blocked in current build environment** | Complete dependency installation, then rerun checks |
+- **Formal status:** CLOSED on 28 November 2026. No Phase 4 acceptance blocker remains within the verified scope.
+- `PATCH` CORS support, the 26-route regression-test alignment, server syntax check, `57/57` server tests, root production build and Phase 4 UAT are recorded as passed by the project owner.
+- PDF UAT claims are scoped to the template/density configurations and one-page export cases actually exercised. The full `6 templates x 3 densities` matrix and long-resume multi-page behavior are not claimed as fully verified unless separately evidenced.
 
-## 2. Test database
+## Phase 5 — Readiness Items (Implementation Not Authorized Yet)
 
-A local lifecycle integration test passed after confirming the connected database name was `test`; the test reported temporary fixtures cleaned up. However, a dedicated `TB_TEST_MONGODB_URI` is not configured. Dedicated test-database configuration and isolation remain open.
+These are planning/verification items for a future Phase 5 approval; they do not reopen Phase 4:
 
-Before enabling test writes:
-1. Confirm target database is isolated and disposable.
-2. Configure the dedicated test URI locally.
-3. Verify actual connected database name at runtime.
-4. Keep explicit test-write permission safeguards.
-5. Confirm fixture cleanup after successful and failed runs.
+- Live Gemini runtime verification with a valid server-side `GEMINI_API_KEY`.
+- Real PDF/DOCX extraction edge cases, including malformed, oversized and unsupported-content cases.
+- MongoDB-backed integration verification and PDFKit runtime/export checks.
+- Decide whether `expectedCurrentVersionNumber` is intended to be an enforced optimistic-concurrency guard or informational metadata. The current client sends the field, but the current cover-letter service does not compare it against the persisted current version before generation.
+- Review existing Phase 5 modules and test coverage before authorizing any additional implementation. Preserve existing behavior and implement only approved gaps; do not duplicate completed modules.
 
-Never paste MongoDB connection strings, passwords or credentials into documentation or chat.
+## Build Optimization
 
-## 3. Lifecycle acceptance boundary
+- Root `npm run build` succeeds. Vite emits a non-blocking warning for a client chunk larger than `500 kB`.
+- Track bundle splitting/optimization separately. The warning is not a Phase 4 build failure or closure blocker.
 
-The passing integration test does not close every lifecycle requirement. CareerGoal persistence, activity start, evidence submission, activity completion, progress persistence, milestone unlocking and Dashboard auto-refresh each require explicit evidence.
+## No Current Phase 4 Blockers
 
-## 4. Implemented, verification pending
-
-- Server-authoritative seven-stage progression gate for Full Stack Developer Global v1.
-- Runtime validation that all published graph nodes have exactly one stage assignment.
-- Preservation of existing in-progress, completed and verified progress states.
-- Six focused stage-gating unit tests passed; server syntax checks passed.
-
-## 5. Resolved items
-
-- Full Stack Developer content publication.
-- Graph validation and publication transaction.
-- Marketplace publication filters and role visibility.
-- Publication audit (34/34).
-- Dashboard analytics mapping issue.
-- Undefined Dashboard values.
-- Roadmap career-journey redesign.
-
-## 6. Production readiness
-
-Production deployment, production credentials, network policy, backup/restore, monitoring, TLS and privacy/security review are not certified by current local checks.
+No code changes or Phase 5 implementation are authorized by this status document. Phase 5 planning and a separate explicit owner approval are required before implementation begins.

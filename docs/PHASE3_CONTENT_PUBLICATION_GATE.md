@@ -56,3 +56,7 @@ This gate does not certify CareerGoal lifecycle completion, activity start, evid
 ## Post-publication progression implementation
 
 The approved seven-stage progression gate is implemented as runtime candidate eligibility for Full Stack Developer (Global) v1. It does not modify the published role path, curriculum, skills, graph, nodes or edges. It does not require a database migration. See `STAGE_PROGRESSION_GATING.md` for exact rules and verification status.
+
+## Later candidate-lifecycle acceptance cross-reference — 28 November 2026
+
+The exclusions above remain accurate for this **content publication gate**: the gate itself did not certify candidate-specific lifecycle behavior. Candidate lifecycle was accepted separately in the Phase 3 workflow, as recorded in `PHASE3_ACCEPTANCE_CHECKLIST.md` and acknowledged in `PHASE3_FINAL_CLOSURE_RECORD.md`. The later acceptance does not change the original publication-gate scope or its recorded publication evidence.

@@ -37,7 +37,7 @@ const memberNavigation = [
   { to: '/dashboard', label: 'Overview', icon: '⊞' },
   { label: 'AI career guide', icon: '◇' },
   { to: '/roadmap', label: 'Career roadmap', icon: '◇' },
-  { label: 'Resume builder', icon: '◇' },
+  { to: '/resumes', label: 'Resume builder', icon: '◇' },
   { label: 'Resume analyzer', icon: '◇' },
   { label: 'Assessments', icon: '◇' },
   { label: 'Interview practice', icon: '◇' },
@@ -99,7 +99,7 @@ export default function WorkspaceLayout() {
   const phase2Mode = ['/industries', '/roles', '/career-selection', '/roadmap'].includes(location.pathname);
   const displayName = user?.fullName || user?.firstName || 'Your account';
   const roleLabel = user?.publicMetadata?.careerTitle || 'TalentBridge member';
-  const pageTitle = {
+  const pageTitle = location.pathname.startsWith('/resumes/') ? 'Resume Studio' : ({
     '/profile': 'Profile',
     '/onboarding': 'Onboarding',
     '/dashboard': 'Overview',
@@ -107,7 +107,8 @@ export default function WorkspaceLayout() {
     '/roles': 'Role Marketplace',
     '/career-selection': 'Career Selection',
     '/roadmap': 'Career Roadmap',
-  }[location.pathname] || 'Workspace';
+    '/resumes': 'Resume Studio',
+  }[location.pathname] || 'Workspace');
 
   return (
     <div className={`figma-workspace-shell${phase2Mode ? ' phase2-navigation' : ''}`}>
@@ -176,7 +177,7 @@ export default function WorkspaceLayout() {
             <>
               <NavLink to="/dashboard" end className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="home" /><small>Home</small></NavLink>
               <span aria-disabled="true"><MobileNavigationIcon name="jobs" /><small>Jobs</small></span>
-              <span aria-disabled="true"><MobileNavigationIcon name="resume" /><small>Resume</small></span>
+              <NavLink to="/resumes" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="resume" /><small>Resume</small></NavLink>
               <NavLink to="/roadmap" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="guide" /><small>Roadmap</small></NavLink>
               <Link to="/profile"><MobileNavigationIcon name="more" /><small>More</small></Link>
             </>

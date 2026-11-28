@@ -1,4 +1,4 @@
-# TalentBridge - Stage Progression Gating
+﻿# TalentBridge - Stage Progression Gating
 
 **Implementation snapshot:** 13 November 2026  
 **Scope:** Full Stack Developer (Global), Role Path v1 / Global Graph v1  

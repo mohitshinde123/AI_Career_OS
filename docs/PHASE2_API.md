@@ -1,7 +1,8 @@
 # Phase 2 API Reference — Marketplace & Career Discovery
 
-**Status:** Phase 2 APIs implemented  
-**Last updated:** 1 November 2026
+**Status:** Phase 2 APIs implemented; candidate CareerGoal flow subsequently validated under Phase 3  
+**Original API snapshot:** 1 November 2026  
+**Status reconciled:** 28 November 2026
 
 ## 1. Purpose
 
@@ -18,7 +19,7 @@ Phase 2 provides industry/role discovery and Marketplace capabilities. This docu
 | Published role-path retrieval | **Implemented** |
 | Industry-role mapping | **Implemented** |
 | Career goal selection APIs | **Implemented** |
-| CareerGoal persistence/lifecycle | **In Progress** |
+| CareerGoal/candidate lifecycle flow | **Subsequently validated in Phase 3 workflow** |
 
 ## 3. Discovery and Marketplace
 
@@ -26,9 +27,11 @@ The implemented API layer supports industry and role catalogues and their mappin
 
 Exact filters, pagination, sorting, route paths and response structures must be read from current implementation. Do not infer unsupported query parameters or response properties from the UI.
 
-## 4. Career goal selection
+## 4. Career goal selection and lifecycle
 
-Career goal selection APIs are implemented. CareerGoal persistence/lifecycle completion remains in progress. Selection API availability does not prove all lifecycle operations or persistence scenarios have passed acceptance.
+Career goal selection APIs were implemented in Phase 2. The 1 November snapshot left candidate CareerGoal persistence/lifecycle verification pending. That pending status was later superseded by the Phase 3 workflow acceptance, which records CareerGoal flow, roadmap flow, activity lifecycle, progress/roadmap synchronization and Dashboard synchronization as validated. See `PHASE3_ACCEPTANCE_CHECKLIST.md` and `PHASE3_FINAL_CLOSURE_RECORD.md`.
+
+This cross-reference records the later accepted workflow evidence; it does not claim that every possible transaction failure mode, production scenario or unlisted API edge case was independently tested during this 28 November documentation update.
 
 ## 5. Security
 
@@ -36,9 +39,9 @@ Preserve Phase 1 authentication, validation and server-side ownership controls. 
 
 ## 6. Verification boundary
 
-Verified: Marketplace publication filters satisfied; Full Stack Developer visible; career goal selection APIs reported implemented.
-
-In progress: CareerGoal lifecycle completion and end-to-end persistence verification.
+- Marketplace publication filters satisfied; Full Stack Developer visible.
+- CareerGoal and candidate roadmap lifecycle flow subsequently validated in the Phase 3 acceptance workflow.
+- No separate Phase 2 formal closure record is asserted in this documentation set.
 
 ## 7. Contract maintenance
 

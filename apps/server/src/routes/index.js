@@ -28,6 +28,43 @@ import {
   roadmapCompleteSchema,
 } from '../modules/roadmaps/roadmap.schemas.js';
 
+import {
+  createResumeSchema,
+  renameResumeSchema,
+  updateResumeSchema,
+} from '../modules/resumes/resume.schemas.js';
+import {
+  listResumes,
+  getResume,
+  createResume,
+  renameResume,
+  updateResumeDraft,
+  updateResumeTargetRole,
+  duplicateResume,
+  archiveResume,
+  deleteResume,
+  getProfilePrefill,
+  refreshResumeFromProfile,
+  listRoadmapImportOptions,
+  importRoadmapItem,
+  getResumeValidation,
+  saveResumeVersion,
+  listResumeVersions,
+  getResumeVersion,
+  restoreResumeVersion,
+  getResumeDraftForPdf,
+  getResumeVersionForPdf,
+} from '../modules/resumes/resume.service.js';
+import {
+  renderResumePdf,
+  renderCoverLetterPdf,
+} from '../modules/resumes/resume-pdf.service.js';
+import { uploadResumeFile } from '../modules/resumes/resume-upload.middleware.js';
+import { importResumeFile } from '../modules/resumes/resume-import.service.js';
+import { analyzeResumeAgainstJd } from '../modules/resumes/resume-jd-analysis.service.js';
+import { optimizeResumeContent } from '../modules/resumes/resume-content-optimizer.service.js';
+import { generateResumeCoverLetter } from '../modules/resumes/resume-cover-letter.service.js';
+
 export const apiRouter = Router();
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 const ok = (data) => ({ data });
@@ -172,3 +209,159 @@ apiRouter.post('/roadmaps/:roadmapId/nodes/:nodeId/complete', requireAuth, async
   res.status(result.alreadyProcessed ? 200 : 202).json(ok(result));
 }));
 
+// Phase 4 & 5: Resume Studio & AI endpoints.
+apiRouter.get('/resumes', requireAuth, asyncRoute(async (req, res) => {
+  const status = typeof req.query.status === 'string' ? req.query.status : 'active';
+  const result = await listResumes(req.talentBridgeUser, status);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes', requireAuth, asyncRoute(async (req, res) => {
+  const { content, layout, ...contractBody } = req.body || {};
+  const parsed = createResumeSchema.parse(contractBody);
+  const result = await createResume(req.talentBridgeUser, {
+    ...parsed,
+    ...(content !== undefined ? { content } : {}),
+    ...(layout !== undefined ? { layout } : {}),
+  });
+  res.status(201).json(ok(result));
+}));
+
+apiRouter.get('/resumes/:resumeId', requireAuth, asyncRoute(async (req, res) => {
+  const result = await getResume(req.talentBridgeUser, req.params.resumeId);
+  res.json(ok(result));
+}));
+
+apiRouter.put('/resumes/:resumeId', requireAuth, asyncRoute(async (req, res) => {
+  const input = renameResumeSchema.parse(req.body);
+  const result = await renameResume(req.talentBridgeUser, req.params.resumeId, input);
+  res.json(ok(result));
+}));
+
+apiRouter.patch('/resumes/:resumeId', requireAuth, asyncRoute(async (req, res) => {
+  const input = renameResumeSchema.parse(req.body);
+  const result = await renameResume(req.talentBridgeUser, req.params.resumeId, input);
+  res.json(ok(result));
+}));
+
+apiRouter.put('/resumes/:resumeId/draft', requireAuth, asyncRoute(async (req, res) => {
+  const input = updateResumeSchema.parse(req.body);
+  const result = await updateResumeDraft(req.talentBridgeUser, req.params.resumeId, input);
+  res.json(ok(result));
+}));
+
+apiRouter.put('/resumes/:resumeId/target-role', requireAuth, asyncRoute(async (req, res) => {
+  const result = await updateResumeTargetRole(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/duplicate', requireAuth, asyncRoute(async (req, res) => {
+  const title = typeof req.body?.title === 'string' ? req.body.title : null;
+  const result = await duplicateResume(req.talentBridgeUser, req.params.resumeId, title);
+  res.status(201).json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/archive', requireAuth, asyncRoute(async (req, res) => {
+  const archived = typeof req.body?.archived === 'boolean' ? req.body.archived : true;
+  const result = await archiveResume(req.talentBridgeUser, req.params.resumeId, archived);
+  res.json(ok(result));
+}));
+
+apiRouter.delete('/resumes/:resumeId', requireAuth, asyncRoute(async (req, res) => {
+  const result = await deleteResume(req.talentBridgeUser, req.params.resumeId);
+  res.json(ok(result));
+}));
+
+apiRouter.get('/resumes/:resumeId/profile-prefill', requireAuth, asyncRoute(async (req, res) => {
+  const result = await getProfilePrefill(req.talentBridgeUser, req.params.resumeId);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/profile-refresh', requireAuth, asyncRoute(async (req, res) => {
+  const result = await refreshResumeFromProfile(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.get('/resumes/:resumeId/roadmap-import-options', requireAuth, asyncRoute(async (req, res) => {
+  const section = typeof req.query.section === 'string' ? req.query.section : undefined;
+  const result = await listRoadmapImportOptions(req.talentBridgeUser, req.params.resumeId, section);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/roadmap-import', requireAuth, asyncRoute(async (req, res) => {
+  const result = await importRoadmapItem(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.get('/resumes/:resumeId/validation', requireAuth, asyncRoute(async (req, res) => {
+  const result = await getResumeValidation(req.talentBridgeUser, req.params.resumeId);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/versions', requireAuth, asyncRoute(async (req, res) => {
+  const result = await saveResumeVersion(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.status(201).json(ok(result));
+}));
+
+apiRouter.get('/resumes/:resumeId/versions', requireAuth, asyncRoute(async (req, res) => {
+  const result = await listResumeVersions(req.talentBridgeUser, req.params.resumeId);
+  res.json(ok(result));
+}));
+
+apiRouter.get('/resumes/:resumeId/versions/:versionId/export.pdf', requireAuth, asyncRoute(async (req, res) => {
+  const pdfDoc = await getResumeVersionForPdf(req.talentBridgeUser, req.params.resumeId, req.params.versionId);
+  const pdf = await renderResumePdf(pdfDoc);
+  const pdfBuffer = Buffer.isBuffer(pdf?.buffer) ? pdf.buffer : pdf;
+  if (pdf?.filename) {
+    res.setHeader('Content-Disposition', `attachment; filename="${pdf.filename}"`);
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.end(pdfBuffer);
+}));
+
+apiRouter.get('/resumes/:resumeId/export.pdf', requireAuth, asyncRoute(async (req, res) => {
+  const pdfDoc = await getResumeDraftForPdf(req.talentBridgeUser, req.params.resumeId);
+  const pdf = await renderResumePdf(pdfDoc);
+  const pdfBuffer = Buffer.isBuffer(pdf?.buffer) ? pdf.buffer : pdf;
+  if (pdf?.filename) {
+    res.setHeader('Content-Disposition', `attachment; filename="${pdf.filename}"`);
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.end(pdfBuffer);
+}));
+
+apiRouter.get('/resumes/:resumeId/versions/:versionId', requireAuth, asyncRoute(async (req, res) => {
+  const result = await getResumeVersion(req.talentBridgeUser, req.params.resumeId, req.params.versionId);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/versions/:versionId/restore', requireAuth, asyncRoute(async (req, res) => {
+  const result = await restoreResumeVersion(req.talentBridgeUser, req.params.resumeId, req.params.versionId, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/import-file', requireAuth, uploadResumeFile, asyncRoute(async (req, res) => {
+  const result = await importResumeFile(req.talentBridgeUser, req.params.resumeId, req.file, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/analyze-jd', requireAuth, asyncRoute(async (req, res) => {
+  const result = await analyzeResumeAgainstJd(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/optimize', requireAuth, asyncRoute(async (req, res) => {
+  const result = await optimizeResumeContent(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/cover-letter', requireAuth, asyncRoute(async (req, res) => {
+  const result = await generateResumeCoverLetter(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/resumes/:resumeId/cover-letter/export.pdf', requireAuth, asyncRoute(async (req, res) => {
+  const pdf = await renderCoverLetterPdf(req.talentBridgeUser, req.params.resumeId, req.body);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.send(pdf);
+}));
