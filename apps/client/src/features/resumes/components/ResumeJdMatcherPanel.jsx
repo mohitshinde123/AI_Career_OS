@@ -34,6 +34,7 @@ export default function ResumeJdMatcherPanel({ resumeId, getToken, beforeAiActio
     try {
       const expectedRecordVersion = await beforeAiAction();
       const token = await getToken();
+      if (!resumeId || resumeId === 'new') { throw new Error('Save your resume draft before running JD match analysis.'); }
       const data = await apiRequest(`/resumes/${encodeURIComponent(resumeId)}/analyze-jd`, {
         token,
         method: 'POST',

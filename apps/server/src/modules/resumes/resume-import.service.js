@@ -2531,15 +2531,70 @@ function applyImport(existingContent, parsedContent, mode) {
     ].join('|')),
   );
 
-  content.education = mergeUnique(
-    content.education,
-    incoming.education,
-    (item) => normalize([
-      item.qualification,
-      item.institution,
-      item.fieldOfStudy,
-    ].join('|')),
-  );
+  const normalizeEducationKeyPart = (value) =>
+    normalize(
+      String(value || "").replace(
+        /\b(b\.?sc|m\.?sc|b\.?tech|m\.?tech|bca|mca|b\.?e|m\.?e)\b/gi,
+        (match) => match.replace(/\./g, ""),
+      ),
+    );
+
+  const existingEducations = Array.isArray(content.education) ? content.education : [];
+  const incomingEducations = Array.isArray(incoming.education) ? incoming.education : [];
+  const mergedEducations = existingEducations.map((item) => ({ ...item }));
+
+  for (const inc of incomingEducations) {
+    const incQual = normalizeEducationKeyPart(inc.qualification);
+    const incInst = normalizeEducationKeyPart(inc.institution);
+    const incField = normalizeEducationKeyPart(inc.fieldOfStudy);
+
+    const matchIndex = mergedEducations.findIndex((ext) => {
+      const extQual = normalizeEducationKeyPart(ext.qualification);
+      const extInst = normalizeEducationKeyPart(ext.institution);
+      const extField = normalizeEducationKeyPart(ext.fieldOfStudy);
+
+      if (extQual && incQual && extQual === incQual) {
+        if (!extInst || !incInst || extInst === incInst) {
+          return true;
+        }
+      }
+
+      if (
+        extInst &&
+        incInst &&
+        extInst === incInst &&
+        extField &&
+        incField &&
+        extField === incField
+      ) {
+        return true;
+      }
+
+      return false;
+    });
+
+    if (matchIndex >= 0) {
+      const current = mergedEducations[matchIndex];
+      mergedEducations[matchIndex] = {
+        ...current,
+        institution: current.institution || inc.institution || "",
+        qualification: current.qualification || inc.qualification || "",
+        fieldOfStudy: current.fieldOfStudy || inc.fieldOfStudy || "",
+        location: current.location || inc.location || "",
+        startDate: current.startDate || inc.startDate || "",
+        endDate: current.endDate || inc.endDate || "",
+        grade: current.grade || inc.grade || "",
+        details: current.details || inc.details || "",
+      };
+    } else {
+      mergedEducations.push(inc);
+    }
+  }
+
+  content.education = mergedEducations;
+
+  const canonicalSkillKey = (item) =>
+    normalize(String(item?.name || "").replace(/[.\-_\/]+/g, " "));
 
   // Deduplicate skills across the complete merged content, not only within
   // the newly imported skills array. This also normalizes older categories.
@@ -2547,7 +2602,7 @@ function applyImport(existingContent, parsedContent, mode) {
     mergeUnique(
       content.skills,
       incoming.skills,
-      (item) => normalize(item.name),
+      canonicalSkillKey,
     ),
   );
 

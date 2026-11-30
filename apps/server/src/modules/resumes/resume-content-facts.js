@@ -43,13 +43,59 @@ export function keywordMatchesText(keyword, text) {
   const normalizedKeyword = normalizeMatchText(keyword);
   const normalizedText = normalizeMatchText(text);
   if (!normalizedKeyword || !normalizedText) return false;
+
   const paddedText = ` ${normalizedText} `;
   if (paddedText.includes(` ${normalizedKeyword} `)) return true;
-  const tokens = normalizedKeyword.split(' ').filter((token) => token.length > 2);
-  const hasToken = (token) => paddedText.includes(` ${token} `)
-    || paddedText.includes(` ${token}s `)
-    || (token.endsWith('s') && paddedText.includes(` ${token.slice(0, -1)} `));
-  return tokens.length > 1 && tokens.every(hasToken);
+
+  const hasToken = (token) => {
+    const cleanToken = normalizeMatchText(token);
+    if (!cleanToken) return false;
+    return (
+      paddedText.includes(` ${cleanToken} `)
+      || paddedText.includes(` ${cleanToken}s `)
+      || (cleanToken.endsWith("s") && paddedText.includes(` ${cleanToken.slice(0, -1)} `))
+    );
+  };
+
+  const tokens = normalizedKeyword.split(" ").filter((token) => token.length > 2);
+  if (tokens.length > 1 && tokens.every(hasToken)) return true;
+
+  // Match canonical technical/domain terms embedded inside long JD requirement clauses
+  // without treating generic filler words ("understanding", "experience", "knowledge") as matches.
+  const canonicalTerms = [
+    "python", "javascript", "typescript", "html", "html5", "css", "css3",
+    "sql", "mysql", "postgresql", "postgres", "mongodb", "sqlite", "redis",
+    "rest", "restful", "api", "apis", "graphql", "json", "jwt",
+    "node.js", "nodejs", "express", "express.js", "react", "react.js", "reactjs",
+    "git", "github", "docker", "kubernetes", "aws", "azure", "gcp",
+    "oop", "object oriented", "dsa", "data structures", "algorithms",
+    "pytest", "unittest", "jest", "ci/cd", "agile", "scrum", "linux",
+  ];
+
+  const fillerWords = new Set([
+    "strong", "good", "basic", "familiarity", "understanding", "knowledge",
+    "experience", "ability", "skills", "skill", "concepts", "concept",
+    "framework", "frameworks", "technologies", "technology", "tools", "tool",
+    "such", "like", "with", "and", "or", "for", "of", "in", "to", "a", "an", "the",
+  ]);
+
+  const rawParts = String(keyword || "")
+    .toLowerCase()
+    .split(/[,/()|]+/)
+    .map((part) => normalizeMatchText(part))
+    .filter(Boolean);
+
+  for (const part of rawParts) {
+    if (canonicalTerms.includes(part) && hasToken(part)) {
+      return true;
+    }
+    const partWords = part.split(" ").filter((w) => w.length > 1 && !fillerWords.has(w));
+    if (partWords.length === 1 && canonicalTerms.includes(partWords[0]) && hasToken(partWords[0])) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function findUnsupportedNumbers(candidate, sourceFacts) {

@@ -63,6 +63,7 @@ import { uploadResumeFile } from '../modules/resumes/resume-upload.middleware.js
 import { importResumeFile } from '../modules/resumes/resume-import.service.js';
 import { analyzeResumeAgainstJd } from '../modules/resumes/resume-jd-analysis.service.js';
 import { optimizeResumeContent } from '../modules/resumes/resume-content-optimizer.service.js';
+import { Resume } from '../models/Resume.js';
 import { generateResumeCoverLetter } from '../modules/resumes/resume-cover-letter.service.js';
 
 export const apiRouter = Router();
@@ -361,7 +362,32 @@ apiRouter.post('/resumes/:resumeId/cover-letter', requireAuth, asyncRoute(async 
 }));
 
 apiRouter.post('/resumes/:resumeId/cover-letter/export.pdf', requireAuth, asyncRoute(async (req, res) => {
-  const pdf = await renderCoverLetterPdf(req.talentBridgeUser, req.params.resumeId, req.body);
+  const user = req.talentBridgeUser;
+  const resume = await Resume.findOne({
+    _id: req.params.resumeId,
+    ownerUserId: user._id,
+    clerkUserId: user.clerkUserId,
+  }).lean();
+  if (!resume) {
+    res.status(404).json({ error: { code: 'RESUME_NOT_FOUND', message: 'The resume could not be found.' } });
+    return;
+  }
+  const bodyObj = req.body && typeof req.body === 'object' ? req.body : {};
+  const applicantName =
+    bodyObj.applicantName ||
+    resume.draftContent?.personalInfo?.fullName ||
+    user?.fullName ||
+    user?.name ||
+    '';
+  const pdf = await renderCoverLetterPdf(
+    {
+      ...bodyObj,
+      applicantName,
+      roleTitle: bodyObj.roleTitle || resume.targetRole?.roleTitle || '',
+    },
+    { templateId: resume.draftTemplateId || 'cover-letter' },
+  );
   res.setHeader('Content-Type', 'application/pdf');
-  res.send(pdf);
+  res.setHeader('Content-Disposition', `attachment; filename="${pdf.filename}"`);
+  res.send(pdf.buffer);
 }));

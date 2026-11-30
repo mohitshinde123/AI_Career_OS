@@ -899,56 +899,67 @@ export async function renderResumePdf(version) {
     filename: `${baseName}-${suffix}.pdf`,
   };
 }
-export async function renderCoverLetterPdf(coverLetter) {
+export async function renderCoverLetterPdf(coverLetter = {}, options = {}) {
   const PDFDocument = await loadPdfDocumentClass();
-  const margin = 54;
-  const contentWidth = A4_WIDTH - margin * 2;
+  const margin = Number(options.margin) > 0 ? Number(options.margin) : 54;
+  const contentWidth = Number(options.contentWidth) > 0 ? Number(options.contentWidth) : (A4_WIDTH - margin * 2);
+  const templateId = String(options.templateId || "cover-letter").slice(0, 60);
+  const applicantName = clean(coverLetter.applicantName || options.applicantName || "");
+  const roleTitle = clean(coverLetter.roleTitle || options.roleTitle || "");
+  const companyName = clean(coverLetter.companyName || options.companyName || "");
+  const subjectText = clean(coverLetter.subject || "");
+
   const doc = new PDFDocument({
-    size: 'A4',
+    size: "A4",
     margins: { top: margin, bottom: margin, left: margin, right: margin },
     bufferPages: true,
     compress: true,
     info: {
-      Title: clean(coverLetter.subject) || 'Cover Letter',
-      Author: clean(coverLetter.applicantName) || 'TalentBridge user',
-      Subject: `Application for ${clean(coverLetter.roleTitle)}`,
-      Creator: 'TalentBridge Resume Studio',
+      Title: subjectText || "Cover Letter",
+      Author: applicantName || "TalentBridge user",
+      Subject: roleTitle ? `Application for ${roleTitle}` : "Cover Letter",
+      Creator: "TalentBridge Resume Studio",
     },
   });
 
   const buffer = await collectPdfBuffer(doc, (document) => {
     const accent = ACCENTS[coverLetter.accent] || ACCENTS.navy;
-    const title = clean(coverLetter.applicantName);
-    if (title) {
-      document.font('Helvetica-Bold').fontSize(19).fillColor('#17212F')
-        .text(title, margin, margin, { width: contentWidth, lineGap: 1.5 });
+    if (applicantName) {
+      document.font("Helvetica-Bold").fontSize(19).fillColor("#17212F")
+        .text(applicantName, margin, margin, { width: contentWidth, lineGap: 1.5 });
     }
-    document.moveDown(0.3);
-    document.font('Helvetica-Bold').fontSize(10.5).fillColor(accent)
-      .text(clean(coverLetter.roleTitle), { width: contentWidth });
-    document.moveDown(0.18);
-    const companyLine = clean(coverLetter.companyName);
-    if (companyLine) {
-      document.font('Helvetica').fontSize(9.5).fillColor('#5B6470')
-        .text(companyLine, { width: contentWidth });
+    if (roleTitle) {
+      document.moveDown(0.3);
+      document.font("Helvetica-Bold").fontSize(10.5).fillColor(accent)
+        .text(roleTitle, { width: contentWidth });
+    }
+    if (companyName) {
+      document.moveDown(0.18);
+      document.font("Helvetica").fontSize(9.5).fillColor("#5B6470")
+        .text(companyName, { width: contentWidth });
+    }
+    if (subjectText) {
+      document.moveDown(0.35);
+      document.font("Helvetica-Bold").fontSize(10).fillColor("#334155")
+        .text(`Subject: ${subjectText}`, { width: contentWidth });
     }
     document.moveDown(0.45);
     document.moveTo(margin, document.y).lineTo(A4_WIDTH - margin, document.y)
-      .lineWidth(0.7).strokeColor('#D4DAE3').stroke();
+      .lineWidth(0.7).strokeColor("#D4DAE3").stroke();
     document.moveDown(1.4);
-    const paragraphs = String(coverLetter.body || '').split(/\n{2,}/).map(clean).filter(Boolean);
+    const paragraphs = String(coverLetter.body || "").split(/\n{2,}/).map(clean).filter(Boolean);
     for (const paragraph of paragraphs) {
       const height = document.heightOfString(paragraph, { width: contentWidth, lineGap: 4.2 });
       if (document.y + Math.min(height, 80) > A4_HEIGHT - margin - FOOTER_RESERVE) document.addPage();
-      document.font('Times-Roman').fontSize(11).fillColor('#26313F')
-        .text(paragraph, { width: contentWidth, lineGap: 4.2, paragraphGap: 5, align: 'left' });
+      document.font("Times-Roman").fontSize(11).fillColor("#26313F")
+        .text(paragraph, { width: contentWidth, lineGap: 4.2, paragraphGap: 5, align: "left" });
       document.moveDown(0.7);
     }
-    drawPageFooters(doc, options.margin, options.contentWidth, '#94A3B8', options.templateId);
+    drawPageFooters(doc, margin, contentWidth, "#94A3B8", templateId);
   });
 
   return {
     buffer,
-    filename: `${safeFilename(coverLetter.companyName)}-cover-letter.pdf`,
+    filename: `${safeFilename(companyName || "application")}-cover-letter.pdf`,
   };
 }
