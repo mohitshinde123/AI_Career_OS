@@ -1,13 +1,16 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth, useUser } from "@clerk/react";
-import {
-  CAREER_GOAL_OPTIONS,
-  WORK_PREFERENCE_OPTIONS,
-} from "@talentbridge/contracts";
+import { CAREER_GOAL_OPTIONS } from "@talentbridge/contracts";
 import { InlineError, PageLoader } from "../../components/Feedback.jsx";
+import { TalentBridgeLogo } from "../../components/ui/TalentBridgeLogo.jsx";
+import { ThemeToggle } from "../../context/ThemeContext.jsx";
 import { apiRequest } from "../../lib/api.js";
+import { useCareerState } from "../../lib/career-state.jsx";
+import {
+  resolveIndustryForRole,
+  resolveInitialCareerSelection,
+} from "../../lib/career-selection-helpers.js";
 
 const GOAL_DESCRIPTIONS = {
   senior_growth: {
@@ -24,10 +27,33 @@ const GOAL_DESCRIPTIONS = {
   },
 };
 
+function ShieldIcon() {
+  return (
+    <svg
+      className="h-4 w-4 text-[var(--color-primary)]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3 5 6v6c0 5 3.5 8 7 9 3.5-1 7-4 7-9V6l-7-3Z" />
+      <path d="m9.5 12 1.8 1.8 3.7-3.8" />
+    </svg>
+  );
+}
+
 export default function CareerSelectionPage() {
   const { getToken } = useAuth();
   const { user } = useUser();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { refreshCareerState } = useCareerState();
+
+  const requestedRoleId = searchParams.get("roleId") || "";
+  const requestedIndustryId = searchParams.get("industryId") || "";
 
   const [roles, setRoles] = useState([]);
   const [profile, setProfile] = useState(null);
@@ -36,6 +62,7 @@ export default function CareerSelectionPage() {
   const [industryId, setIndustryId] = useState("");
   const [targetTimeline, setTargetTimeline] = useState("");
   const [workPreferences, setWorkPreferences] = useState([]);
+  const [handoffApplied, setHandoffApplied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +79,11 @@ export default function CareerSelectionPage() {
           apiRequest("/career-goals/current", { token, signal }),
         ]);
 
+        if (!profileResult.onboardingCompleted) {
+          navigate("/onboarding", { replace: true });
+          return;
+        }
+
         const availableRoles = roleResult.items || [];
         const activeGoal = goalResult.goal ?? null;
         const currentProfile = profileResult.profile || null;
@@ -59,8 +91,6 @@ export default function CareerSelectionPage() {
         setRoles(availableRoles);
         setProfile(currentProfile);
 
-        // Retain existing profile defaults for non-selection fields.
-        // CareerProfile must never provide a default role or industry.
         setGoalType(
           activeGoal?.goalType || currentProfile?.mainGoal || "",
         );
@@ -77,24 +107,16 @@ export default function CareerSelectionPage() {
             : [],
         );
 
-        // Only an active CareerGoal may preselect a role.
-        // No profile or URL fallback is permitted.
-        const matchingRole = activeGoal?.roleId
-          ? availableRoles.find(
-              (role) => role.roleId === activeGoal.roleId,
-            )
-          : null;
+        const resolved = resolveInitialCareerSelection({
+          availableRoles,
+          activeGoal,
+          requestedRoleId,
+          requestedIndustryId,
+        });
 
-        setRoleId(matchingRole?.roleId || "");
-
-        // Only the industry stored in the active CareerGoal
-        // may be preselected.
-        const matchingIndustry = matchingRole?.industries?.find(
-          (industry) =>
-            industry.industryId === activeGoal?.industryId,
-        );
-
-        setIndustryId(matchingIndustry?.industryId || "");
+        setRoleId(resolved.roleId);
+        setIndustryId(resolved.industryId);
+        setHandoffApplied(resolved.source === "marketplace_handoff");
 
         setError("");
       } catch (requestError) {
@@ -105,14 +127,12 @@ export default function CareerSelectionPage() {
         setLoading(false);
       }
     },
-    [getToken],
+    [getToken, navigate, requestedIndustryId, requestedRoleId],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-
     load(controller.signal);
-
     return () => controller.abort();
   }, [load]);
 
@@ -126,27 +146,10 @@ export default function CareerSelectionPage() {
 
   function handleRoleChange(nextRoleId) {
     setRoleId(nextRoleId);
+    setHandoffApplied(false);
 
-    // The industry must be selected manually.
-    // Do not automatically select even when the role has one industry.
-    setIndustryId("");
-  }
-
-  function toggleWorkPreference(value) {
-    setWorkPreferences((previous) => {
-      if (previous.includes(value)) {
-        return previous.filter((item) => item !== value);
-      }
-
-      if (value === "Open to anything") {
-        return [value];
-      }
-
-      return [
-        ...previous.filter((item) => item !== "Open to anything"),
-        value,
-      ];
-    });
+    const nextRole = roles.find((role) => role.roleId === nextRoleId) || null;
+    setIndustryId(resolveIndustryForRole(nextRole));
   }
 
   async function submit(event) {
@@ -160,10 +163,13 @@ export default function CareerSelectionPage() {
       return;
     }
 
+    const effectiveIndustryId =
+      industryId || resolveIndustryForRole(selectedRole);
+
     if (
-      !industryId ||
+      !effectiveIndustryId ||
       !selectedRole.industries?.some(
-        (industry) => industry.industryId === industryId,
+        (industry) => industry.industryId === effectiveIndustryId,
       )
     ) {
       setError("Choose the industry you want to associate with this role.");
@@ -177,7 +183,6 @@ export default function CareerSelectionPage() {
     try {
       const token = await getToken();
 
-      // Resolve the exact published path version for the selected role.
       const pathResult = await apiRequest(
         `/roles/${encodeURIComponent(selectedRole.roleId)}/path`,
         { token },
@@ -189,29 +194,28 @@ export default function CareerSelectionPage() {
         );
       }
 
-      // Persist the user's canonical career goal.
       await apiRequest("/career-goals/current", {
         token,
         method: "PUT",
         body: {
-          industryId,
+          industryId: effectiveIndustryId,
           roleId: selectedRole.roleId,
           rolePathVersionId: pathResult.path.rolePathVersionId,
           goalType,
           targetTimeline: targetTimeline.trim(),
           workPreferences,
-          selectionSource: "career_selection",
+          selectionSource: handoffApplied
+            ? "career_directory"
+            : "career_selection",
         },
       });
 
       careerGoalSaved = true;
 
       setNotice(
-        "Career direction saved. Creating your personalized roadmap…",
+        "Career direction saved. Syncing your role tree and next best action…",
       );
 
-      // Create the roadmap using the existing authenticated,
-      // owner-scoped and idempotent endpoint.
       const roadmapResult = await apiRequest("/roadmaps/current", {
         token,
         method: "POST",
@@ -222,6 +226,8 @@ export default function CareerSelectionPage() {
           "The roadmap service did not return a valid personalized roadmap. Please retry from Career Roadmap.",
         );
       }
+
+      await refreshCareerState().catch(() => {});
 
       navigate("/roadmap", {
         replace: true,
@@ -250,39 +256,36 @@ export default function CareerSelectionPage() {
     return <PageLoader label="Loading career selection" />;
   }
 
+  const singleIndustry =
+    selectedRole?.industries?.length === 1 ? selectedRole.industries[0] : null;
+
   return (
     <main className="tb-onboarding-page tb-career-selection-page">
       <aside className="tb-onboarding-aside">
-        <Link
-          className="tb-onboarding-brand"
-          to="/dashboard"
-          aria-label="TalentBridge workspace"
-        >
-          <img src="/assets/talentbridge-mark.png" alt="" />
-          <span>TalentBridge</span>
-        </Link>
+        <TalentBridgeLogo variant="dark" size="lg" className="w-max" />
 
         <div className="tb-onboarding-aside-copy">
           <div className="tb-onboard-aside-eyebrow">
-            YOUR NEXT CHAPTER STARTS HERE
+            CAREER DIRECTION
           </div>
 
           <h2>
-            Choose a direction that feels right for you, {displayName}.
+            Choose or switch your active role track, {displayName}.
           </h2>
 
           <p>
-            Your choice becomes the starting point for the next parts of your
-            TalentBridge career workspace.
+            Your saved onboarding preferences are already filled in. Confirm a
+            published role track to activate or switch your Role Tree, Skill Gap
+            Engine, and Next Best Action.
           </p>
         </div>
 
         <div className="tb-onboarding-privacy">
-          <span aria-hidden="true">♧</span>
+          <ShieldIcon />
           <strong>Your career. Your data. Your choice.</strong>
           <p>
-            You can change your career direction later. Your previous
-            selections are retained in your career history.
+            You can switch role tracks later. Your previous selections remain
+            safely recorded in your career history.
           </p>
         </div>
       </aside>
@@ -290,7 +293,11 @@ export default function CareerSelectionPage() {
       <section className="tb-onboarding-main">
         <div className="tb-onboarding-topline">
           <span>Career selection</span>
-          <Link to="/roles">Explore roles</Link>
+          <div className="flex items-center gap-4">
+            <Link to="/roles">Browse roles</Link>
+            <Link to="/dashboard">Back to workspace</Link>
+            <ThemeToggle className="h-9 w-9" />
+          </div>
         </div>
 
         <div className="tb-onboarding-progress">
@@ -299,18 +306,19 @@ export default function CareerSelectionPage() {
 
         <form className="tb-onboarding-content" onSubmit={submit}>
           <div className="tb-onboard-heading">
-            <div className="tb-onboard-eyebrow">YOUR DIRECTION</div>
+            <div className="tb-onboard-eyebrow">ACTIVE ROLE TRACK</div>
 
-            <h1>Where would you like to go, {displayName}?</h1>
+            <h1>Confirm your target direction, {displayName}</h1>
 
             <p>
-              Choose your main goal and a reviewed role from the TalentBridge
-              catalogue. You can change these details later.
+              {handoffApplied && selectedRole
+                ? `${selectedRole.title} has been pre-selected from the Role Marketplace. Review your goal and timeline, then save to initialize your roadmap.`
+                : "Choose a published role track from the TalentBridge catalogue. Your goal and timeline stay synced with your profile."}
             </p>
           </div>
 
           <div className="tb-onboard-field-label">
-            What's your main goal right now?
+            What&apos;s your main goal right now?
           </div>
 
           <div
@@ -350,10 +358,11 @@ export default function CareerSelectionPage() {
               className="field tb-onboard-field tb-onboard-span"
               htmlFor="careerSelectionRole"
             >
-              <span>Which role are you working toward? *</span>
+              <span>Published role track *</span>
 
               <select
                 id="careerSelectionRole"
+                className="bg-[var(--input-bg)] text-[var(--text-primary)]"
                 value={roleId}
                 required
                 onChange={(event) =>
@@ -384,46 +393,57 @@ export default function CareerSelectionPage() {
               ) : null}
             </label>
 
-            <label
-              className="field tb-onboard-field tb-onboard-span"
-              htmlFor="careerSelectionIndustry"
-            >
-              <span>Which industry best describes this direction? *</span>
-
-              <select
-                id="careerSelectionIndustry"
-                value={industryId}
-                required
-                onChange={(event) => setIndustryId(event.target.value)}
-                disabled={!selectedRole?.industries?.length}
+            {singleIndustry ? (
+              <div className="tb-onboard-span rounded-lg border border-[var(--border-color)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+                Industry automatically linked:{" "}
+                <strong className="font-semibold text-[var(--text-primary)]">
+                  {singleIndustry.name}
+                </strong>
+              </div>
+            ) : (
+              <label
+                className="field tb-onboard-field tb-onboard-span"
+                htmlFor="careerSelectionIndustry"
               >
-                <option value="">
-                  {selectedRole
-                    ? selectedRole.industries.length
-                      ? "Choose an industry"
-                      : "No published industry available"
-                    : "Choose a role first"}
-                </option>
+                <span>Which industry best describes this direction? *</span>
 
-                {(selectedRole?.industries || []).map((industry) => (
-                  <option
-                    key={industry.industryId}
-                    value={industry.industryId}
-                  >
-                    {industry.name}
+                <select
+                  id="careerSelectionIndustry"
+                  className="bg-[var(--input-bg)] text-[var(--text-primary)]"
+                  value={industryId}
+                  required
+                  onChange={(event) => setIndustryId(event.target.value)}
+                  disabled={!selectedRole?.industries?.length}
+                >
+                  <option value="">
+                    {selectedRole
+                      ? selectedRole.industries.length
+                        ? "Choose an industry"
+                        : "No published industry available"
+                      : "Choose a role first"}
                   </option>
-                ))}
-              </select>
-            </label>
+
+                  {(selectedRole?.industries || []).map((industry) => (
+                    <option
+                      key={industry.industryId}
+                      value={industry.industryId}
+                    >
+                      {industry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <label
               className="field tb-onboard-field tb-onboard-span"
               htmlFor="careerSelectionTimeline"
             >
-              <span>When would you like to work toward this direction?</span>
+              <span>Target timeline</span>
 
               <input
                 id="careerSelectionTimeline"
+                className="bg-[var(--input-bg)] text-[var(--text-primary)]"
                 value={targetTimeline}
                 maxLength="80"
                 onChange={(event) =>
@@ -432,28 +452,6 @@ export default function CareerSelectionPage() {
                 placeholder="For example: In the next 3–6 months"
               />
             </label>
-          </div>
-
-          <div className="tb-onboard-work-preferences">
-            <div className="tb-onboard-field-label">
-              How do you like to work?
-            </div>
-
-            <div className="tb-onboard-choice-row">
-              {WORK_PREFERENCE_OPTIONS.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`tb-onboard-choice ${
-                    workPreferences.includes(value) ? "selected" : ""
-                  }`}
-                  aria-pressed={workPreferences.includes(value)}
-                  onClick={() => toggleWorkPreference(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
           </div>
 
           {!roles.length ? (
@@ -480,7 +478,7 @@ export default function CareerSelectionPage() {
 
           <div className="tb-onboarding-actions">
             <Link className="tb-onboarding-back" to="/roles">
-              Back to roles
+              ← Back to roles
             </Link>
 
             <button
@@ -488,7 +486,8 @@ export default function CareerSelectionPage() {
               type="submit"
               disabled={saving || !roles.length}
             >
-              {saving ? "Saving…" : "Save career selection"} <span>→</span>
+              {saving ? "Saving & building roadmap…" : "Activate role track"}{" "}
+              <span>→</span>
             </button>
           </div>
 

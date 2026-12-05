@@ -16,6 +16,13 @@ const roadmapTaskEvidenceSchema = new mongoose.Schema({
   reviewedAt: { type: Date, default: null },
   reviewedByClerkUserId: { type: String, trim: true, default: null },
   reviewReason: { type: String, trim: true, maxlength: 800, default: '' },
+  evidenceItemId: { type: mongoose.Schema.Types.ObjectId, ref: 'EvidenceItem', default: null },
+  verificationTier: {
+    type: String,
+    enum: ['self_reported', 'artifact_submitted', 'system_verified', 'externally_validated'],
+    required: true,
+    default: 'self_reported',
+  },
 }, { timestamps: true, strict: 'throw', versionKey: 'recordVersion' });
 
 roadmapTaskEvidenceSchema.index({ ownerUserId: 1, idempotencyKey: 1 }, { unique: true });

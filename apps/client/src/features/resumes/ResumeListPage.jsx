@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/react';
 import { InlineError, PageLoader } from '../../components/Feedback.jsx';
 import { apiRequest, deleteResume } from '../../lib/api.js';
+import { useCareerState } from '../../lib/career-state.jsx';
 
 const TEMPLATE_LABELS = {
   'classic-ats': 'Classic ATS',
@@ -90,6 +91,74 @@ function DeleteConfirmationModal({
             disabled={busy}
           >
             {busy ? 'Deleting…' : 'Delete permanently'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ArchiveConfirmationModal({
+  title,
+  busy,
+  onCancel,
+  onConfirm,
+}) {
+  return (
+    <div
+      className="tb-resume-modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) {
+          onCancel();
+        }
+      }}
+    >
+      <section
+        className="tb-resume-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="resume-archive-title"
+      >
+        <header>
+          <h2 id="resume-archive-title">Archive resume?</h2>
+
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            aria-label="Close dialog"
+          >
+            ×
+          </button>
+        </header>
+
+        <p className="tb-resume-modal-intro">
+          Archive this resume? Its version history will be preserved and you can
+          still view it under Archived resumes.
+        </p>
+
+        <p className="tb-resume-modal-intro">
+          <strong>{title}</strong>
+        </p>
+
+        <div className="tb-resume-modal-actions">
+          <button
+            type="button"
+            className="tb-resume-secondary-button"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            className="tb-resume-primary-button"
+            onClick={onConfirm}
+            disabled={busy}
+          >
+            {busy ? 'Archiving…' : 'Archive resume'}
           </button>
         </div>
       </section>
@@ -195,6 +264,7 @@ function RenameResumeModal({
 export default function ResumeListPage() {
   const { getToken } = useAuth();
   const navigate = useNavigate();
+  const { refreshCareerState } = useCareerState();
 
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState('active');
@@ -203,6 +273,7 @@ export default function ResumeListPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const [archiveTarget, setArchiveTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const [renameTarget, setRenameTarget] = useState(null);
@@ -399,12 +470,8 @@ export default function ResumeListPage() {
     }
   }
 
-  async function archive(item) {
-    if (
-      !window.confirm(
-        `Archive "${item.title}"? Its version history will be preserved.`,
-      )
-    ) {
+  async function confirmArchive() {
+    if (!archiveTarget) {
       return;
     }
 
@@ -416,12 +483,12 @@ export default function ResumeListPage() {
       const token = await getToken();
 
       await apiRequest(
-        `/resumes/${encodeURIComponent(item.id)}/archive`,
+        `/resumes/${encodeURIComponent(archiveTarget.id)}/archive`,
         {
           token,
           method: 'POST',
           body: {
-            expectedRecordVersion: item.recordVersion,
+            expectedRecordVersion: archiveTarget.recordVersion,
           },
         },
       );
@@ -430,7 +497,9 @@ export default function ResumeListPage() {
         'Resume archived. Its saved versions are preserved.',
       );
 
+      setArchiveTarget(null);
       await load();
+      refreshCareerState().catch(() => {});
     } catch (requestError) {
       setError(
         requestError.message || 'Unable to archive this resume.',
@@ -465,6 +534,7 @@ export default function ResumeListPage() {
       );
 
       setDeleteTarget(null);
+      refreshCareerState().catch(() => {});
     } catch (requestError) {
       setError(
         requestError.message || 'Unable to delete this resume.',
@@ -624,7 +694,7 @@ export default function ResumeListPage() {
                     <button
                       type="button"
                       className="danger"
-                      onClick={() => archive(item)}
+                      onClick={() => setArchiveTarget(item)}
                       disabled={working}
                     >
                       Archive
@@ -684,6 +754,15 @@ export default function ResumeListPage() {
           busy={renameBusy}
           onCancel={closeRename}
           onSubmit={saveRename}
+        />
+      ) : null}
+
+      {archiveTarget ? (
+        <ArchiveConfirmationModal
+          title={archiveTarget.title}
+          busy={working}
+          onCancel={() => setArchiveTarget(null)}
+          onConfirm={confirmArchive}
         />
       ) : null}
 

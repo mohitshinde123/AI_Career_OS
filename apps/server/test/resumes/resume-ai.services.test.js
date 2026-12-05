@@ -7,6 +7,12 @@ import { validateResumeFileSignature } from '../../src/modules/resumes/resume-do
 import { scoreJdMatch } from '../../src/modules/resumes/resume-jd-analysis.service.js';
 import { findUnsupportedNumbers, keywordMatchesText } from '../../src/modules/resumes/resume-content-facts.js';
 import { getVerifiedProjectProofs, getVerifiedRoadmapClaims } from '../../src/modules/resumes/resume-verified-roadmap-evidence.service.js';
+import {
+  assertCoverLetterVersionFreshness,
+  assertCoverLetterDraftUnchanged,
+  prepareCoverLetterPdfExport,
+} from '../../src/modules/resumes/resume-cover-letter.service.js';
+import { parseResumeTextDeterministically } from '../../src/modules/resumes/resume-import.service.js';
 
 function parserOutput(overrides = {}) {
   return {
@@ -103,3 +109,175 @@ test('verified roadmap project helper excludes completed-only projects and unacc
   assert.deepEqual(getVerifiedRoadmapClaims(roadmap).map((item) => item.nodeId), ['P1', 'P3', 'S1']);
   assert.deepEqual(getVerifiedProjectProofs(roadmap).map((item) => item.nodeId), ['P1']);
 });
+
+test('cover-letter freshness helpers reject stale versions before and after generation with 409 RESUME_VERSION_CONFLICT', () => {
+  assert.equal(
+    assertCoverLetterVersionFreshness({ status: 'active', currentVersionNumber: 3 }, 3),
+    3,
+  );
+  assert.throws(
+    () => assertCoverLetterVersionFreshness({ status: 'active', currentVersionNumber: 4 }, 3),
+    { statusCode: 409, code: 'RESUME_VERSION_CONFLICT' },
+  );
+  assert.doesNotThrow(() =>
+    assertCoverLetterDraftUnchanged(
+      { versionNumber: 3, recordVersion: 5, draftRevision: 2 },
+      { status: 'active', currentVersionNumber: 3, recordVersion: 5, draftRevision: 2 },
+    ),
+  );
+  assert.throws(
+    () => assertCoverLetterDraftUnchanged(
+      { versionNumber: 3, recordVersion: 5, draftRevision: 2 },
+      { status: 'active', currentVersionNumber: 3, recordVersion: 6, draftRevision: 3 },
+    ),
+    { statusCode: 409, code: 'RESUME_VERSION_CONFLICT' },
+  );
+});
+
+test('prepareCoverLetterPdfExport rejects invalid payloads and malformed resume IDs', async () => {
+  await assert.rejects(
+    () => prepareCoverLetterPdfExport(
+      { _id: '507f1f77bcf86cd799439011', clerkUserId: 'user_1' },
+      'not-an-object-id',
+      {
+        companyName: 'Acme Corp',
+        roleTitle: 'Software Engineer',
+        subject: 'Application for Software Engineer',
+        body: 'I am excited to apply for the Software Engineer role at Acme Corp. My background building resilient APIs and accessible web applications aligns directly with your engineering team.',
+      },
+    ),
+    { statusCode: 404, code: 'RESUME_NOT_FOUND' },
+  );
+  await assert.rejects(
+    () => prepareCoverLetterPdfExport(
+      { _id: '507f1f77bcf86cd799439011', clerkUserId: 'user_1' },
+      '507f1f77bcf86cd799439011',
+      { companyName: 'A', roleTitle: 'S', subject: '', body: 'too short' },
+    ),
+    { name: 'ZodError' },
+  );
+});
+
+test('deterministic resume parser handles Unicode dashes, bullets, middle-dots and apostrophes cleanly', () => {
+  const sampleText = [
+    'Maya O\u2019Connor',
+    'maya@example.com \u00b7 Bengaluru, India',
+    '',
+    'Experience',
+    'Software Engineer \u2014 Acme Systems | Jan 2023 \u2013 Present',
+    '\u2022 Built REST APIs with Node.js and Express',
+    '\u2022 Reduced query latency on MongoDB collections',
+    '',
+    'Education',
+    'B.Tech in Computer Science \u2013 National Institute of Technology (2019 \u2013 2023)',
+    '',
+    'Skills',
+    'Backend & Databases: Node.js \u2022 Express \u00b7 MongoDB',
+  ].join('\n');
+
+  const parsed = parseResumeTextDeterministically(sampleText);
+  assert.equal(parsed.personalInfo.fullName, 'Maya O\u2019Connor');
+  assert.equal(parsed.experience.length, 1);
+  assert.equal(parsed.experience[0].startDate, '2023-01');
+  assert.equal(parsed.experience[0].isCurrent, true);
+  assert.equal(parsed.experience[0].bullets.length, 2);
+  assert.equal(parsed.education.length, 1);
+  assert.equal(parsed.education[0].startDate, '2019');
+  assert.equal(parsed.education[0].endDate, '2023');
+  assert.ok(parsed.skills.some((item) => item.name === 'Node.js'));
+  assert.ok(parsed.skills.some((item) => item.name === 'MongoDB'));
+});
+
+test('resume-gemini service uses active Gemini models, sanitizes env keys, strips deprecated Gemini 4 params, and surfaces clear API_KEY_INVALID guidance', async () => {
+  const {
+    GEMINI_MODEL_CANDIDATES,
+    normalizeEnvSecret,
+    buildGeminiModelRequest,
+    isApiKeyOrPermissionError,
+    createPermanentProviderError,
+  } = await import('../../src/modules/resumes/resume-gemini.service.js');
+
+  assert.ok(GEMINI_MODEL_CANDIDATES.includes('gemini-4-hydrogen'));
+  assert.ok(GEMINI_MODEL_CANDIDATES.includes('gemini-3.1-flash-lite'));
+
+  assert.equal(normalizeEnvSecret('  "AIzaTestKey123"  '), 'AIzaTestKey123');
+  assert.equal(normalizeEnvSecret("'gsk_abc123'"), 'gsk_abc123');
+  assert.equal(normalizeEnvSecret('your_gemini_api_key'), '');
+  assert.equal(normalizeEnvSecret('placeholder'), '');
+
+  const gemini4Req = buildGeminiModelRequest(
+    {
+      contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.15,
+        maxOutputTokens: 5000,
+        systemInstruction: 'Return JSON',
+      },
+    },
+    'gemini-4-hydrogen',
+  );
+  assert.equal(gemini4Req.model, 'gemini-4-hydrogen');
+  assert.equal('temperature' in gemini4Req.config, false);
+  assert.equal('maxOutputTokens' in gemini4Req.config, false);
+  assert.equal(gemini4Req.config.responseMimeType, 'application/json');
+
+  const invalidKeyInfo = {
+    status: 400,
+    providerStatus: 'INVALID_ARGUMENT',
+    message: 'API key not valid. Please pass a valid API key.',
+    sdkMessage: '{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}',
+    errorDetails: [{ reason: 'API_KEY_INVALID' }],
+  };
+  assert.equal(isApiKeyOrPermissionError(invalidKeyInfo), true);
+  const err = createPermanentProviderError(invalidKeyInfo, 'gemini-4-hydrogen', 'AIzaFakeKey123456789012345');
+  assert.equal(err.statusCode, 503);
+  assert.equal(err.code, 'AI_API_KEY_INVALID');
+  assert.match(err.message, /Settings > Secrets/i);
+});
+
+test('resume-gemini service clamps Groq max_tokens, excludes non-chat Groq models, detects json_validate_failed, and tracks auth cooldown', async () => {
+  const {
+    clampGroqMaxTokens,
+    isGeneralGroqChatModel,
+    isGroqJsonValidationError,
+    isGroqAuthCooldownActive,
+    markGroqAuthFailed,
+    resetGroqAuthFailureCache,
+  } = await import('../../src/modules/resumes/resume-gemini.service.js');
+
+  assert.equal(clampGroqMaxTokens(6500), 4096);
+  assert.equal(clampGroqMaxTokens(1800), 1800);
+  assert.equal(clampGroqMaxTokens(50), 256);
+
+  assert.equal(isGeneralGroqChatModel('llama-3.3-70b-versatile'), true);
+  assert.equal(isGeneralGroqChatModel('llama-3.1-8b-instant'), true);
+  assert.equal(isGeneralGroqChatModel('meta-llama/llama-prompt-guard-2-86m'), false);
+  assert.equal(isGeneralGroqChatModel('canopylabs/orpheus-v1-english'), false);
+  assert.equal(isGeneralGroqChatModel('groq/compound'), false);
+  assert.equal(isGeneralGroqChatModel('whisper-large-v3'), false);
+
+  assert.equal(
+    isGroqJsonValidationError({
+      status: 400,
+      providerStatus: 'json_validate_failed',
+      message: 'Failed to generate JSON.',
+    }),
+    true,
+  );
+  assert.equal(
+    isGroqJsonValidationError({ status: 401, providerStatus: 'invalid_api_key', message: 'Invalid API Key' }),
+    false,
+  );
+
+  resetGroqAuthFailureCache();
+  assert.equal(isGroqAuthCooldownActive('gsk_test_123'), false);
+  markGroqAuthFailed('gsk_test_123');
+  assert.equal(isGroqAuthCooldownActive('gsk_test_123'), true);
+  assert.equal(isGroqAuthCooldownActive('gsk_other_456'), false);
+  resetGroqAuthFailureCache();
+  assert.equal(isGroqAuthCooldownActive('gsk_test_123'), false);
+});
+
+
+

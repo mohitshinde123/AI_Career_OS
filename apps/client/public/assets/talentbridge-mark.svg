@@ -1,0 +1,30 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="tb-fav-left" x1="4" y1="28" x2="26" y2="10" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="52%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#0EA5E9" />
+    </linearGradient>
+    <linearGradient id="tb-fav-right" x1="14" y1="12" x2="36" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="50%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <mask id="tb-fav-mask-left">
+      <rect x="0" y="0" width="40" height="40" fill="white" />
+      <path d="M 16.5 23.6 C 17.7 25.4 19.7 26.5 22 26.5 L 25.5 26.5" stroke="black" stroke-width="7.8" stroke-linecap="round" fill="none" />
+    </mask>
+    <mask id="tb-fav-mask-right">
+      <rect x="0" y="0" width="40" height="40" fill="white" />
+      <path d="M 14.5 13.5 L 18 13.5 C 20.3 13.5 22.3 14.6 23.5 16.4" stroke="black" stroke-width="7.8" stroke-linecap="round" fill="none" />
+    </mask>
+  </defs>
+  <g transform="rotate(-28 20 20)">
+    <g mask="url(#tb-fav-mask-right)">
+      <rect x="15.5" y="13.5" width="21" height="13" rx="6.5" stroke="url(#tb-fav-right)" stroke-width="4.8" />
+    </g>
+    <g mask="url(#tb-fav-mask-left)">
+      <rect x="3.5" y="13.5" width="21" height="13" rx="6.5" stroke="url(#tb-fav-left)" stroke-width="4.8" />
+    </g>
+  </g>
+</svg>

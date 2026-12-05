@@ -5,6 +5,7 @@ import {
 } from "@talentbridge/contracts/roadmap-stages";
 import {
   deriveStageProgression,
+  resolveStagesForDefinition,
   validateRoadmapStageMapping,
 } from "../src/modules/roadmaps/roadmap-stage-gating.js";
 
@@ -85,3 +86,64 @@ test("mapping validation rejects missing, unassigned and duplicate nodes", () =>
   assert.ok(result.errors.some((message) => message.includes("appears 2 times")));
   assert.ok(result.errors.some((message) => message.includes("no stage assignment")));
 });
+
+test("role-agnostic stage resolution derives dynamic stages for non-full-stack roles", () => {
+  const backendNodes = [
+    { nodeId: "BE_HTTP", nodeType: "skill" },
+    { nodeId: "BE_SQL", nodeType: "skill" },
+    { nodeId: "BE_CAPSTONE", nodeType: "project" },
+    { nodeId: "BE_INTERVIEW", nodeType: "interview_readiness" },
+  ];
+  const backendEdges = [
+    { sourceNodeId: "BE_HTTP", targetNodeId: "BE_SQL", edgeType: "required_prerequisite" },
+    { sourceNodeId: "BE_SQL", targetNodeId: "BE_CAPSTONE", edgeType: "required_prerequisite" },
+    { sourceNodeId: "BE_CAPSTONE", targetNodeId: "BE_INTERVIEW", edgeType: "required_prerequisite" },
+  ];
+
+  const stages = resolveStagesForDefinition(
+    { roleId: "backend-developer", graphVersion: 1 },
+    { geographyScope: "global", geographyCode: null },
+    backendNodes,
+    backendEdges,
+  );
+  assert.equal(stages.length, 3);
+  assert.deepEqual(stages.map((s) => s.stageId), [
+    "core-foundations",
+    "projects-and-validation",
+    "career-readiness",
+  ]);
+
+  const progress = backendNodes.map((n) => ({ nodeId: n.nodeId, state: "unlocked" }));
+  const progression = deriveStageProgression(
+    backendNodes,
+    progress,
+    stages.map((s) => s.nodeIds),
+    stages.map((s) => s.stageId),
+  );
+  assert.equal(progression.stateByNode.get("BE_HTTP").stageUnlocked, true);
+  assert.equal(progression.stateByNode.get("BE_CAPSTONE").stageUnlocked, false);
+});
+
+test("role-agnostic stage resolution prioritizes explicit definition.stageDefinitions", () => {
+  const customNodes = [
+    { nodeId: "DATA_PY", nodeType: "skill" },
+    { nodeId: "DATA_PIPE", nodeType: "project" },
+  ];
+  const stages = resolveStagesForDefinition(
+    { roleId: "data-engineer", graphVersion: 1 },
+    {
+      geographyScope: "global",
+      geographyCode: null,
+      stageDefinitions: [
+        { stageId: "python-core", title: "Python Core", nodeIds: ["DATA_PY"] },
+        { stageId: "pipelines", title: "Data Pipelines", nodeIds: ["DATA_PIPE"] },
+      ],
+    },
+    customNodes,
+    [],
+  );
+  assert.equal(stages.length, 2);
+  assert.equal(stages[0].stageId, "python-core");
+  assert.equal(stages[1].title, "Data Pipelines");
+});
+

@@ -1,4 +1,4 @@
-﻿import mongoose from 'mongoose';
+import mongoose from 'mongoose';
 import {
   RESUME_ACCENT_IDS,
   RESUME_PROGRESS_STATES,

@@ -6,6 +6,7 @@ import { RoleRoadmapDefinition } from '../../models/RoleRoadmapDefinition.js';
 import { RoadmapNodeProgress } from '../../models/RoadmapNodeProgress.js';
 import { RoleRoadmapNode } from '../../models/RoleRoadmapNode.js';
 import { RoadmapTaskEvidence } from '../../models/RoadmapTaskEvidence.js';
+import { EvidenceItem } from '../../models/EvidenceItem.js';
 
 export function isEligibleResumeRoadmapRow(row, section) {
   const allowedType = section === 'skills' ? 'skill' : section === 'projects' ? 'project' : null;
@@ -145,6 +146,60 @@ export async function listEligibleRoadmapItems(user, section) {
     { $sort: { nodeType: 1, title: 1, nodeId: 1 } },
   ]);
 
+  const roadmapItems = rows.filter((row) => isEligibleResumeRoadmapRow(row, section)).map((row) => ({
+    nodeId: row.nodeId,
+    nodeType: row.nodeType,
+    title: row.title,
+    description: row.description || '',
+    skillId: row.skillId || null,
+    specialization: row.specialization || '',
+    state: row.state,
+    completedAt: row.completedAt || null,
+    verifiedAt: row.verifiedAt || null,
+    evidenceRef: (row.evidence || []).map((item) => ({
+      evidenceId: String(item._id),
+      evidenceType: item.evidenceType,
+      status: item.status,
+      referenceUrl: item.referenceUrl || null,
+      submittedAt: item.submittedAt || null,
+    })),
+  }));
+
+  if (section === 'projects') {
+    const verifiedProjects = await EvidenceItem.find({
+      ownerUserId: user._id,
+      clerkUserId: user.clerkUserId,
+      status: 'active',
+      evidenceType: { $in: ['project_proof', 'github_repo'] },
+      'verification.tier': { $in: ['system_verified', 'externally_validated'] },
+    }).sort({ submittedAt: -1 }).limit(20).lean();
+
+    for (const proj of verifiedProjects) {
+      const syntheticNodeId = `EVIDENCE_${String(proj._id).slice(-8).toUpperCase()}`;
+      if (roadmapItems.some((item) => item.title.toLowerCase() === String(proj.title || '').toLowerCase())) {
+        continue;
+      }
+      roadmapItems.push({
+        nodeId: syntheticNodeId,
+        nodeType: 'project',
+        title: proj.title,
+        description: proj.description || '',
+        skillId: null,
+        specialization: 'Verified Evidence',
+        state: 'verified',
+        completedAt: proj.submittedAt || null,
+        verifiedAt: proj.verification?.checkedAt || proj.submittedAt || null,
+        evidenceRef: [{
+          evidenceId: String(proj._id),
+          evidenceType: 'artifact_reference',
+          status: 'accepted',
+          referenceUrl: proj.artifacts?.liveUrl || proj.artifacts?.github?.repoUrl || null,
+          submittedAt: proj.submittedAt || null,
+        }],
+      });
+    }
+  }
+
   return {
     source: {
       roadmapId: String(source.roadmap._id),
@@ -155,24 +210,7 @@ export async function listEligibleRoadmapItems(user, section) {
       definitionId: String(source.roadmap.definitionId),
       graphVersion: source.roadmap.graphVersion,
     },
-    items: rows.filter((row) => isEligibleResumeRoadmapRow(row, section)).map((row) => ({
-      nodeId: row.nodeId,
-      nodeType: row.nodeType,
-      title: row.title,
-      description: row.description || '',
-      skillId: row.skillId || null,
-      specialization: row.specialization || '',
-      state: row.state,
-      completedAt: row.completedAt || null,
-      verifiedAt: row.verifiedAt || null,
-      evidenceRef: (row.evidence || []).map((item) => ({
-        evidenceId: String(item._id),
-        evidenceType: item.evidenceType,
-        status: item.status,
-        referenceUrl: item.referenceUrl || null,
-        submittedAt: item.submittedAt || null,
-      })),
-    })),
+    items: roadmapItems,
   };
 }
 

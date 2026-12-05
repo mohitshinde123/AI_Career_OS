@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Resume } from '../../models/Resume.js';
 import { OptimizeContentRequestSchema, OptimizeContentResponseSchema } from '@talentbridge/contracts/resume';
@@ -103,6 +104,9 @@ export async function optimizeResumeContent(user, resumeId, request) {
 
   const input = OptimizeContentRequestSchema.parse(schemaPayload);
   const isNewDraftOptimizer = resumeId === 'new';
+  if (!isNewDraftOptimizer && !mongoose.isValidObjectId(resumeId)) {
+    throw new ResumeAIError('The resume could not be found.', 404, 'RESUME_NOT_FOUND');
+  }
   const resume = isNewDraftOptimizer
     ? {
         _id: null,

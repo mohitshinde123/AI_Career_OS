@@ -37,6 +37,7 @@ test('Resume API routes are registered under the authenticated API router', () =
     ['get', '/resumes/:resumeId/versions/:versionId'],
     ['post', '/resumes/:resumeId/versions/:versionId/restore'],
     ['post', '/resumes/:resumeId/import-file'],
+    ['post', '/resumes/:resumeId/analyze'],
     ['post', '/resumes/:resumeId/analyze-jd'],
     ['post', '/resumes/:resumeId/optimize'],
     ['post', '/resumes/:resumeId/cover-letter'],
@@ -58,3 +59,103 @@ test('Resume API routes are registered under the authenticated API router', () =
   }
   assert.equal(routes.length, expected.length, 'Unexpected or duplicate resume route registration');
 });
+
+test('archiveResumeSchema requires integer expectedRecordVersion and rejects legacy boolean payloads', async () => {
+  const { archiveResumeSchema } = await import('../../src/modules/resumes/resume.schemas.js');
+
+  assert.deepEqual(archiveResumeSchema.parse({ expectedRecordVersion: 3 }), { expectedRecordVersion: 3 });
+  assert.throws(() => archiveResumeSchema.parse({ archived: true }));
+  assert.throws(() => archiveResumeSchema.parse({ expectedRecordVersion: -1 }));
+  assert.throws(() => archiveResumeSchema.parse({}));
+});
+
+test('updateResumeTargetRoleSchema and profileRefreshSchema reject operator objects and malformed payloads', async () => {
+  const {
+    updateResumeTargetRoleSchema,
+    profileRefreshSchema,
+  } = await import('../../src/modules/resumes/resume.schemas.js');
+
+  assert.throws(() => updateResumeTargetRoleSchema.parse({
+    roleId: { $ne: '' },
+    rolePathVersionId: '507f1f77bcf86cd799439011',
+    expectedRecordVersion: 0,
+  }));
+  assert.throws(() => profileRefreshSchema.parse({}));
+  assert.throws(() => profileRefreshSchema.parse({ applyFields: 'contact', expectedRecordVersion: 0 }));
+});
+
+test('resume services return 404 RESUME_NOT_FOUND for invalid ObjectIds without triggering Mongoose CastError', async () => {
+  const {
+    archiveResume,
+    updateResumeTargetRole,
+    saveResumeVersion,
+    restoreResumeVersion,
+  } = await import('../../src/modules/resumes/resume.service.js');
+  const { analyzeResumeAgainstJd } = await import('../../src/modules/resumes/resume-jd-analysis.service.js');
+  const { optimizeResumeContent } = await import('../../src/modules/resumes/resume-content-optimizer.service.js');
+  const { importResumeFile } = await import('../../src/modules/resumes/resume-import.service.js');
+
+  const fakeUser = { _id: '507f1f77bcf86cd799439011', clerkUserId: 'user_test' };
+  const expect404 = (err) => err?.statusCode === 404 && err?.code === 'RESUME_NOT_FOUND';
+
+  await assert.rejects(() => archiveResume(fakeUser, 'not-an-object-id', 0), expect404);
+  await assert.rejects(() => updateResumeTargetRole(fakeUser, 'not-an-object-id', {
+    roleId: 'frontend-developer',
+    rolePathVersionId: '507f1f77bcf86cd799439012',
+    expectedRecordVersion: 0,
+  }), expect404);
+  await assert.rejects(() => saveResumeVersion(fakeUser, 'not-an-object-id', { expectedRecordVersion: 0 }), expect404);
+  await assert.rejects(() => restoreResumeVersion(fakeUser, 'not-an-object-id', '507f1f77bcf86cd799439012', { expectedRecordVersion: 0 }), expect404);
+  await assert.rejects(() => analyzeResumeAgainstJd(fakeUser, 'not-an-object-id', {
+    jobDescription: 'Senior Frontend Developer with React, TypeScript, CSS, accessibility, performance testing, and design systems experience across production web applications.',
+    expectedRecordVersion: 0,
+    aiProcessingConsent: true,
+  }), expect404);
+  await assert.rejects(() => optimizeResumeContent(fakeUser, 'not-an-object-id', {
+    operation: 'generate_summary',
+    expectedRecordVersion: 0,
+    aiProcessingConsent: true,
+  }), expect404);
+  await assert.rejects(() => importResumeFile(fakeUser, 'not-an-object-id', null, {
+    importMode: 'merge',
+    expectedRecordVersion: 0,
+    aiProcessingConsent: true,
+  }), expect404);
+});
+
+test('errorHandler maps 413 PayloadTooLargeError to structured 413 PAYLOAD_TOO_LARGE JSON', async () => {
+  const { errorHandler } = await import('../../src/middleware/error-handler.js');
+
+  let capturedStatus = null;
+  let capturedBody = null;
+  const res = {
+    headersSent: false,
+    status(code) {
+      capturedStatus = code;
+      return this;
+    },
+    json(body) {
+      capturedBody = body;
+      return this;
+    },
+  };
+
+  errorHandler(
+    { type: 'entity.too.large', status: 413, message: 'request entity too large' },
+    { requestId: 'req_test_413' },
+    res,
+    () => {},
+  );
+
+  assert.equal(capturedStatus, 413);
+  assert.equal(capturedBody?.error?.code, 'PAYLOAD_TOO_LARGE');
+});
+
+test('GEMINI_MODEL_CANDIDATES defaults to valid Gemini 2.5 models', async () => {
+  const { GEMINI_MODEL_CANDIDATES } = await import('../../src/modules/resumes/resume-gemini.service.js');
+
+  assert.ok(GEMINI_MODEL_CANDIDATES.includes('gemini-2.5-flash'));
+  assert.ok(GEMINI_MODEL_CANDIDATES.includes('gemini-2.5-flash-lite'));
+  assert.ok(!GEMINI_MODEL_CANDIDATES.includes('gemini-3.8-flash'));
+});
+

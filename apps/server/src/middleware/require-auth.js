@@ -5,7 +5,24 @@ export async function requireAuth(req, res, next) {
   try {
     const auth = getAuth(req);
     if (!auth.isAuthenticated || !auth.userId) {
-      return res.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in to continue.', requestId: req.requestId } });
+      if (req.headers?.authorization) {
+        const clerkReason = res.getHeader?.('x-clerk-auth-reason') || 'unknown';
+        console.warn(
+          JSON.stringify({
+            level: 'warn',
+            event: 'clerk_bearer_rejected',
+            requestId: req.requestId,
+            reason: String(clerkReason),
+          }),
+        );
+      }
+      return res.status(401).json({
+        error: {
+          code: 'UNAUTHENTICATED',
+          message: 'Sign in to continue.',
+          requestId: req.requestId,
+        },
+      });
     }
     const user = await findOrCreateUser(auth.userId);
     if (user.accountStatus !== 'active') {

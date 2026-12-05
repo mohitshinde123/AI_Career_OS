@@ -9,6 +9,22 @@ const sourceReferenceSchema = new mongoose.Schema({
   usageNotes: { type: String, trim: true, maxlength: 500, default: '' },
 }, { _id: false });
 
+const stageDefinitionSchema = new mongoose.Schema({
+  stageId: { type: String, required: true, trim: true, lowercase: true, maxlength: 80 },
+  title: { type: String, required: true, trim: true, maxlength: 140 },
+  description: { type: String, trim: true, maxlength: 400, default: '' },
+  outcome: { type: String, trim: true, maxlength: 400, default: '' },
+  nodeIds: { type: [String], default: [] },
+}, { _id: false });
+
+const roleOverviewSchema = new mongoose.Schema({
+  headline: { type: String, trim: true, maxlength: 180, default: '' },
+  summary: { type: String, trim: true, maxlength: 600, default: '' },
+  suitsIf: { type: [String], default: [] },
+  considerations: { type: [String], default: [] },
+  scopeNote: { type: String, trim: true, maxlength: 400, default: '' },
+}, { _id: false });
+
 const roleRoadmapDefinitionSchema = new mongoose.Schema({
   roleId: { type: String, required: true, trim: true, lowercase: true, immutable: true },
   rolePathVersionId: { type: mongoose.Schema.Types.ObjectId, ref: 'RolePathVersion', required: true, immutable: true },
@@ -20,6 +36,8 @@ const roleRoadmapDefinitionSchema = new mongoose.Schema({
   reviewStatus: { type: String, enum: ['pending', 'approved', 'rejected'], required: true, default: 'pending' },
   validationStatus: { type: String, enum: ['pending', 'passed', 'failed'], required: true, default: 'pending' },
   sourceReferences: { type: [sourceReferenceSchema], default: [] },
+  stageDefinitions: { type: [stageDefinitionSchema], default: [] },
+  roleOverview: { type: roleOverviewSchema, default: undefined },
   changeSummary: { type: String, trim: true, maxlength: 1200, default: '' },
   createdByClerkUserId: { type: String, trim: true, default: null, immutable: true },
   reviewerClerkUserId: { type: String, trim: true, default: null },

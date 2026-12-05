@@ -11,13 +11,36 @@ import { RoadmapVersion } from "../../models/RoadmapVersion.js";
 import { RoadmapNodeProgress } from "../../models/RoadmapNodeProgress.js";
 import { RoadmapTaskEvidence } from "../../models/RoadmapTaskEvidence.js";
 import { RoadmapProgressEvent } from "../../models/RoadmapProgressEvent.js";
+import { CareerProfile } from "../../models/CareerProfile.js";
+import { EvidenceItem } from "../../models/EvidenceItem.js";
+import { EvidenceVerificationCheck } from "../../models/EvidenceVerificationCheck.js";
+import { RoleSkillRequirement } from "../../models/RoleSkillRequirement.js";
+import { Skill } from "../../models/Skill.js";
 import { buildCandidateTree } from "./roadmap-graph.service.js";
 import {
   deriveNodeEligibility,
   validateRoadmapGraph,
 } from "./roadmap-graph-validator.js";
 import { loadRoadmapAnalytics } from "./roadmap-analytics.service.js";
-import { deriveStageProgression } from "./roadmap-stage-gating.js";
+import {
+  deriveStageProgression,
+  resolveStagesForDefinition,
+} from "./roadmap-stage-gating.js";
+import {
+  EVIDENCE_VERIFIER_VERSION,
+  evaluateGitHubVerificationRubric,
+  evaluateNonGitHubEvidence,
+  getHigherTier,
+  getTierLabel,
+  isSystemOrHigherTier,
+  matchRepoSignalsToSkills,
+} from "../evidence/evidence-verifier.engine.js";
+import {
+  enforceUserVerificationRateLimit,
+  inspectPublicGitHubRepository,
+  probePublicHttpsUrl,
+} from "../evidence/github-evidence-verifier.service.js";
+import { parseGitHubRepoUrl } from "../evidence/url-safety.js";
 
 export class RoadmapError extends Error {
   constructor(
@@ -38,18 +61,26 @@ function ownerFilter(user) {
   return { ownerUserId: user._id, clerkUserId: user.clerkUserId };
 }
 
-function getApprovedStageProgression(roadmap, definition, nodes, progressRows) {
-  if (
-    roadmap.roleId !== "full-stack-developer" ||
-    roadmap.graphVersion !== 1 ||
-    definition?.geographyScope !== "global" ||
-    definition?.geographyCode != null
-  ) {
+function getApprovedStageProgression(
+  roadmap,
+  definition,
+  nodes,
+  progressRows,
+  edges = [],
+) {
+  const stages = resolveStagesForDefinition(roadmap, definition, nodes, edges);
+  if (!stages.length) {
     return null;
   }
 
   try {
-    return deriveStageProgression(nodes, progressRows);
+    const progression = deriveStageProgression(
+      nodes,
+      progressRows,
+      stages.map((stage) => stage.nodeIds),
+      stages.map((stage) => stage.stageId),
+    );
+    return { ...progression, stages };
   } catch (error) {
     if (error?.code === "ROADMAP_STAGE_MAPPING_INVALID") {
       throw new RoadmapError(
@@ -541,6 +572,7 @@ async function createInitialRoadmapInSession(user, session) {
     definition,
     nodes,
     progressDocuments,
+    edges,
   );
 
   if (stageProgression) {
@@ -650,6 +682,7 @@ async function refreshEligibility(roadmap, version, definition, nodes, edges) {
     definition,
     nodes,
     projectedRows,
+    edges,
   );
   const operations = [];
 
@@ -700,6 +733,7 @@ async function refreshEligibility(roadmap, version, definition, nodes, edges) {
     definition,
     nodes,
     refreshedProjectedRows,
+    edges,
   );
 
   if (!refreshedStageProgression) return refreshedRows;
@@ -744,6 +778,8 @@ export async function getRoadmapTree(user, roadmapId) {
     analytics,
   };
 
+  const resolvedStages = resolveStagesForDefinition(roadmap, definition, nodes, edges);
+
   return {
     roadmap: {
       id: String(roadmap._id),
@@ -755,6 +791,15 @@ export async function getRoadmapTree(user, roadmapId) {
       roadmapVersion: version.version,
       acceptedAt: version.acceptedAt,
       progress,
+      stages: resolvedStages.map((stage, index) => ({
+        id: stage.stageId,
+        stageNumber: index + 1,
+        title: stage.title,
+        description: stage.description,
+        outcome: stage.outcome,
+        nodeIds: stage.nodeIds,
+      })),
+      roleOverview: definition.roleOverview || null,
     },
     graph: tree,
   };
@@ -1001,7 +1046,9 @@ export async function submitRoadmapNodeEvidence(
       alreadyProcessed: true,
       evidence: {
         id: String(existingEvidence._id),
+        evidenceItemId: existingEvidence.evidenceItemId ? String(existingEvidence.evidenceItemId) : null,
         status: existingEvidence.status,
+        verificationTier: existingEvidence.verificationTier || "self_reported",
         nodeId,
       },
     };
@@ -1017,7 +1064,7 @@ export async function submitRoadmapNodeEvidence(
     );
   }
 
-  if (context.progress.state !== "in_progress") {
+  if (!["in_progress", "completed", "verified"].includes(context.progress.state)) {
     throw new RoadmapError(
       "Start this unlocked activity before submitting evidence.",
       409,
@@ -1025,8 +1072,94 @@ export async function submitRoadmapNodeEvidence(
     );
   }
 
+  // Map Phase 8 structured types cleanly to backward-compatible RoadmapTaskEvidence enum
+  const hasUrl = Boolean(input.githubRepoUrl || input.liveUrl || input.referenceUrl);
+  const legacyEvidenceType =
+    input.evidenceType === "self_report" || input.evidenceType === "learning_note"
+      ? (hasUrl ? "artifact_reference" : "self_report")
+      : "artifact_reference";
+
+  const canonicalEvidenceType =
+    input.evidenceType === "self_report"
+      ? "learning_note"
+      : input.evidenceType === "artifact_reference"
+        ? (parseGitHubRepoUrl(input.referenceUrl || "").ok ? "github_repo" : "artifact_link")
+        : input.evidenceType;
+
+  const effectiveGitHubUrl =
+    input.githubRepoUrl ||
+    (parseGitHubRepoUrl(input.referenceUrl || "").ok ? input.referenceUrl : "");
+  const effectiveLiveUrl = input.liveUrl || "";
+  const effectiveRefUrl = input.referenceUrl || effectiveGitHubUrl || effectiveLiveUrl || "";
+
+  // Run external verification strictly OUTSIDE MongoDB transaction
+  let verificationRubric;
+  let repoMetadata = null;
+  let liveUrlProbe = null;
+  let matchedSkillIds = context.node.skillId ? [String(context.node.skillId).toLowerCase()] : [];
+  let checkType = "self_report_recorded";
+  const verifyStart = Date.now();
+
+  if (effectiveGitHubUrl || effectiveLiveUrl || effectiveRefUrl) {
+    await enforceUserVerificationRateLimit(user._id);
+  }
+
+  if (effectiveGitHubUrl) {
+    checkType = "github_repo_audit";
+    const [profileDoc, skillsCatalog, roleRequirements, inspectedRepo, probedLive] = await Promise.all([
+      CareerProfile.findOne(ownerFilter(user)).select("githubUsername").lean(),
+      Skill.find({ lifecycle: { $ne: "archived" } }).select("skillId name aliases").lean(),
+      RoleSkillRequirement.find({ rolePathVersionId: context.roadmap.rolePathVersionId }).lean(),
+      inspectPublicGitHubRepository(effectiveGitHubUrl, {}),
+      effectiveLiveUrl ? probePublicHttpsUrl(effectiveLiveUrl) : Promise.resolve(null),
+    ]);
+
+    repoMetadata = inspectedRepo;
+    if (profileDoc?.githubUsername && repoMetadata?.accessible) {
+      const normalizedUser = profileDoc.githubUsername.trim().toLowerCase();
+      repoMetadata.authorMatchedProfile = Boolean(
+        String(repoMetadata.owner || "").toLowerCase() === normalizedUser ||
+        (repoMetadata.commitAuthors || []).includes(normalizedUser),
+      );
+    }
+    liveUrlProbe = probedLive;
+
+    const skillMatches = repoMetadata.accessible
+      ? matchRepoSignalsToSkills({
+        detectedLanguages: repoMetadata.detectedLanguages || [],
+        detectedDependencies: repoMetadata.detectedDependencies || [],
+        repoDescription: repoMetadata.description || "",
+        canonicalSkills: skillsCatalog,
+        roleRequirements,
+      })
+      : { matchedSkillIds: [], matchedRoleSkillIds: [] };
+
+    matchedSkillIds = [...new Set([...matchedSkillIds, ...skillMatches.matchedSkillIds])];
+    verificationRubric = evaluateGitHubVerificationRubric({
+      repoMetadata,
+      matchedRoleSkillIds: skillMatches.matchedRoleSkillIds,
+      matchedSkillIds: skillMatches.matchedSkillIds,
+      liveUrlProbe,
+      profileGithubUsername: profileDoc?.githubUsername || "",
+    });
+  } else if (effectiveLiveUrl || effectiveRefUrl) {
+    checkType = effectiveLiveUrl ? "live_url_probe" : "artifact_url_probe";
+    liveUrlProbe = await probePublicHttpsUrl(effectiveLiveUrl || effectiveRefUrl);
+    verificationRubric = evaluateNonGitHubEvidence({
+      evidenceType: canonicalEvidenceType,
+      referenceUrl: effectiveRefUrl,
+      liveUrl: effectiveLiveUrl,
+      liveUrlProbe,
+    });
+  } else {
+    verificationRubric = evaluateNonGitHubEvidence({ evidenceType: "learning_note" });
+  }
+
+  const verifyDurationMs = Date.now() - verifyStart;
+  const now = new Date();
   const session = await mongoose.startSession();
   let evidenceResult;
+  let promotedToVerified = false;
 
   try {
     await session.withTransaction(async () => {
@@ -1039,17 +1172,104 @@ export async function submitRoadmapNodeEvidence(
             definitionId: context.definition._id,
             nodeId,
             idempotencyKey: input.idempotencyKey,
-            evidenceType: input.evidenceType,
+            evidenceType: legacyEvidenceType,
             description: input.description,
-            referenceUrl: input.referenceUrl || null,
+            referenceUrl: effectiveRefUrl || null,
+            status: isSystemOrHigherTier(verificationRubric.tier) ? "accepted" : "submitted",
+            verificationTier: verificationRubric.tier,
           },
         ],
         { session },
       );
 
+      const [canonicalItem] = await EvidenceItem.create(
+        [
+          {
+            ...ownerFilter(user),
+            careerGoalId: context.roadmap.careerGoalId,
+            roleId: context.roadmap.roleId,
+            rolePathVersionId: context.roadmap.rolePathVersionId,
+            roadmapId: context.roadmap._id,
+            roadmapVersionId: context.version._id,
+            evidenceType: canonicalEvidenceType,
+            sourceFlow: "node_activity",
+            title: input.title || `${context.node.title} Proof`,
+            description: input.description,
+            roleContribution: input.roleContribution || "",
+            linkedNodeIds: [nodeId],
+            linkedSkillIds: matchedSkillIds,
+            artifacts: {
+              referenceUrl: effectiveRefUrl,
+              liveUrl: effectiveLiveUrl,
+              liveUrlStatusCode: liveUrlProbe?.statusCode ?? null,
+              github: repoMetadata?.repoUrl
+                ? {
+                  repoUrl: repoMetadata.repoUrl,
+                  owner: repoMetadata.owner || "",
+                  repo: repoMetadata.repo || "",
+                  defaultBranch: repoMetadata.defaultBranch || "",
+                  isFork: Boolean(repoMetadata.isFork),
+                  pushedAt: repoMetadata.pushedAt || null,
+                  commitCountChecked: repoMetadata.commitCountChecked || 0,
+                  detectedLanguages: repoMetadata.detectedLanguages || [],
+                  detectedDependencies: repoMetadata.detectedDependencies || [],
+                  readmePresent: Boolean(repoMetadata.readmePresent),
+                  readmeBytes: repoMetadata.readmeBytes || 0,
+                  authorMatchedProfile: Boolean(repoMetadata.authorMatchedProfile),
+                  description: repoMetadata.description || "",
+                }
+                : null,
+              screenshots: [],
+            },
+            verification: {
+              tier: verificationRubric.tier,
+              status: verificationRubric.status,
+              score: verificationRubric.score,
+              checkedAt: now,
+              nextRecheckAllowedAt: new Date(now.getTime() + 60 * 1000),
+              failureReasons: verificationRubric.failureReasons || [],
+              passedSignals: verificationRubric.passedSignals || [],
+              latestCheckId: null,
+              verifierVersion: EVIDENCE_VERIFIER_VERSION,
+            },
+            status: "active",
+            idempotencyKey: `node:${input.idempotencyKey}`.slice(0, 80),
+            legacyTaskEvidenceId: evidence._id,
+            submittedAt: now,
+          },
+        ],
+        { session },
+      );
+
+      const [check] = await EvidenceVerificationCheck.create(
+        [
+          {
+            ...ownerFilter(user),
+            evidenceItemId: canonicalItem._id,
+            checkType,
+            outcome: verificationRubric.status === "pending" ? "inconclusive" : verificationRubric.status,
+            resultingTier: verificationRubric.tier,
+            score: verificationRubric.score,
+            signals: verificationRubric.signals || [],
+            failureReasons: verificationRubric.failureReasons || [],
+            httpStatus: repoMetadata?.httpStatus ?? liveUrlProbe?.statusCode ?? null,
+            durationMs: verifyDurationMs,
+            verifierVersion: EVIDENCE_VERIFIER_VERSION,
+            checkedAt: now,
+          },
+        ],
+        { session },
+      );
+
+      canonicalItem.verification.latestCheckId = check._id;
+      await canonicalItem.save({ session });
+
+      evidence.evidenceItemId = canonicalItem._id;
+      await evidence.save({ session });
+
       const progress = await RoadmapNodeProgress.findOne({
         _id: context.progress._id,
-        state: "in_progress",
+        state: { $in: ["in_progress", "completed", "verified"] },
       }).session(session);
 
       if (!progress)
@@ -1059,29 +1279,62 @@ export async function submitRoadmapNodeEvidence(
           "ROADMAP_NODE_CONFLICT",
         );
 
+      const fromState = progress.state;
       progress.evidenceIds.push(evidence._id);
-      progress.lastEventAt = new Date();
+      progress.evidenceItemIds.push(canonicalItem._id);
+      progress.highestEvidenceTier = getHigherTier(
+        progress.highestEvidenceTier || "none",
+        verificationRubric.tier,
+      );
+      progress.lastEventAt = now;
 
-      const event = await createProgressEvent({
-        user,
-        roadmap: context.roadmap,
-        version: context.version,
-        nodeId,
-        eventType: "evidence_submitted",
-        fromState: "in_progress",
-        toState: "in_progress",
-        evidenceId: evidence._id,
-        idempotencyKey: input.idempotencyKey,
-        session,
-      });
+      let eventType = "evidence_submitted";
+      if (isSystemOrHigherTier(verificationRubric.tier)) {
+        progress.state = "verified";
+        progress.verificationSource = "node_evidence";
+        progress.completedAt = progress.completedAt || now;
+        progress.verifiedAt = now;
+        eventType = "evidence_verified";
+        promotedToVerified = fromState !== "verified";
+      }
+
+      const [event] = await RoadmapProgressEvent.create(
+        [
+          {
+            ...ownerFilter(user),
+            roadmapId: context.roadmap._id,
+            roadmapVersionId: context.version._id,
+            nodeId,
+            eventType,
+            fromState,
+            toState: progress.state,
+            evidenceId: evidence._id,
+            evidenceItemId: canonicalItem._id,
+            idempotencyKey: input.idempotencyKey,
+            actorType: "candidate",
+            occurredAt: now,
+          },
+        ],
+        { session },
+      );
 
       progress.lastEventId = event._id;
       await progress.save({ session });
 
       evidenceResult = {
         id: String(evidence._id),
+        evidenceItemId: String(canonicalItem._id),
         status: evidence.status,
         nodeId,
+        nodeState: progress.state,
+        verification: {
+          tier: verificationRubric.tier,
+          tierLabel: getTierLabel(verificationRubric.tier),
+          status: verificationRubric.status,
+          score: verificationRubric.score,
+          passedSignals: verificationRubric.passedSignals || [],
+          failureReasons: verificationRubric.failureReasons || [],
+        },
       };
     });
   } catch (error) {
@@ -1096,7 +1349,9 @@ export async function submitRoadmapNodeEvidence(
           alreadyProcessed: true,
           evidence: {
             id: String(evidence._id),
+            evidenceItemId: evidence.evidenceItemId ? String(evidence.evidenceItemId) : null,
             status: evidence.status,
+            verificationTier: evidence.verificationTier || "self_reported",
             nodeId,
           },
         };
@@ -1105,6 +1360,16 @@ export async function submitRoadmapNodeEvidence(
     throw error;
   } finally {
     await session.endSession();
+  }
+
+  if (promotedToVerified) {
+    await refreshEligibility(
+      context.roadmap,
+      context.version,
+      context.definition,
+      context.nodes,
+      context.edges,
+    );
   }
 
   return { alreadyProcessed: false, evidence: evidenceResult };

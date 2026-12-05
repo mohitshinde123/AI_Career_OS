@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "@clerk/react";
 import { InlineError, PageLoader } from "../../components/Feedback.jsx";
 import {
@@ -8,13 +8,21 @@ import {
   apiRequest,
   apiUpload,
 } from "../../lib/api.js";
+import { useCareerState } from "../../lib/career-state.jsx";
+import { SPRING_SNAPPY, m } from "../../lib/motion.js";
 import ResumePaper from "./components/ResumePaper.jsx";
 import ResumeSourceBadge from "./components/ResumeSourceBadge.jsx";
 import ResumeDesignTab from "./components/ResumeDesignTab.jsx";
 import ResumeImportDialog from "./components/ResumeImportDialog.jsx";
 import ResumeJdMatcherPanel from "./components/ResumeJdMatcherPanel.jsx";
+import ResumeAnalysisPanel from "./components/ResumeAnalysisPanel.jsx";
 import ResumeContentOptimizer from "./components/ResumeContentOptimizer.jsx";
 import ResumeCoverLetterDialog from "./components/ResumeCoverLetterDialog.jsx";
+import {
+  clampManualZoomPercent,
+  computeFitScale,
+  resolvePreviewScale,
+} from "./previewScale.js";
 import "./ResumeStudio.css";
 import { validateResumeContent } from "@talentbridge/contracts/resume-validation";
 
@@ -94,10 +102,20 @@ const SECTION_ITEMS = [
 const TABS = [
   "Content",
   "Design & layout",
+  "Resume Analysis",
   "Tailor to a role",
   "AI Copilot",
   "Version history",
 ];
+
+const TAB_QUERY_MAP = {
+  content: "Content",
+  design: "Design & layout",
+  analysis: "Resume Analysis",
+  tailor: "Tailor to a role",
+  copilot: "AI Copilot",
+  history: "Version history",
+};
 
 function Field({
   label,
@@ -351,7 +369,11 @@ export default function ResumeStudioPage() {
   const { resumeId } = useParams();
   const isNewDraft = !resumeId || resumeId === "new";
   const { getToken } = useAuth();
+  const { refreshCareerState } = useCareerState();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedTabParam = (searchParams.get("tab") || "").toLowerCase();
+  const resolvedInitialTab = TAB_QUERY_MAP[requestedTabParam] || "Content";
 
   const [resume, setResume] = useState(null);
   const [draft, setDraft] = useState(emptyContent());
@@ -378,15 +400,27 @@ export default function ResumeStudioPage() {
   const [importBanner, setImportBanner] = useState(null);
   const [importWarningsExpanded, setImportWarningsExpanded] = useState(false);
 
-  const [activeTab, setActiveTab] = useState("Content");
+  const [activeTab, setActiveTab] = useState(resolvedInitialTab);
   const [activeSection, setActiveSection] = useState("personalInfo");
+
+  useEffect(() => {
+    if (requestedTabParam && TAB_QUERY_MAP[requestedTabParam]) {
+      setActiveTab(TAB_QUERY_MAP[requestedTabParam]);
+    }
+  }, [requestedTabParam]);
 
   const [versions, setVersions] = useState([]);
   const [selectedVersion, setSelectedVersion] = useState(null);
 
-  const [zoom, setZoom] = useState(82);
+  const [zoomMode, setZoomMode] = useState("fit");
+  const [fitScale, setFitScale] = useState(0.62);
+  const [manualZoom, setManualZoom] = useState(80);
   const previewColumnRef = useRef(null);
-  const userZoomRef = useRef(false);
+  const previewStageRef = useRef(null);
+
+  const [titleDraft, setTitleDraft] = useState("");
+  const titleDraftRef = useRef("");
+  const [savingTitle, setSavingTitle] = useState(false);
 
   const [showExportWarning, setShowExportWarning] = useState(false);
   const [missingExportFields, setMissingExportFields] = useState([]);
@@ -413,6 +447,7 @@ export default function ResumeStudioPage() {
 
   const [showResumeImportDialog, setShowResumeImportDialog] = useState(false);
   const [showCoverLetterDialog, setShowCoverLetterDialog] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null);
 
   const [newCustomSectionTitle, setNewCustomSectionTitle] =
     useState("Certifications");
@@ -546,49 +581,132 @@ export default function ResumeStudioPage() {
   }, [load]);
 
   useEffect(() => {
+    if (resume?.title !== undefined) {
+      const nextTitle = resume.title || "";
+      setTitleDraft(nextTitle);
+      titleDraftRef.current = nextTitle;
+    }
+  }, [resume?.title]);
+
+  useEffect(() => {
     if (loading) return undefined;
 
     const previewColumn = previewColumnRef.current;
+    const stageEl =
+      previewStageRef.current
+      || previewColumn?.querySelector(".tb-resume-paper-viewport");
 
-    if (!previewColumn) return undefined;
+    if (!previewColumn && !stageEl) return undefined;
 
-    const updateFitZoom = () => {
-      if (userZoomRef.current) return;
+    const updateFitScale = () => {
+      const targetStage =
+        previewStageRef.current
+        || previewColumn?.querySelector(".tb-resume-paper-viewport");
 
-      const viewport = previewColumn.querySelector(
-        ".tb-resume-paper-viewport",
-      );
+      if (!targetStage) return;
 
-      if (!viewport) return;
+      const stageWidth = targetStage.clientWidth;
 
-      const availableWidth = Math.max(260, viewport.clientWidth - 22);
-      const fitPercent = Math.floor((availableWidth / 793.7) * 100);
-
-      setZoom(Math.max(28, Math.min(100, fitPercent)));
+      if (stageWidth > 0) {
+        const nextScale = computeFitScale(stageWidth, 32);
+        setFitScale((previous) =>
+          Math.abs(previous - nextScale) > 0.005 ? nextScale : previous,
+        );
+      }
     };
 
-    updateFitZoom();
+    updateFitScale();
 
     if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", updateFitZoom);
+      window.addEventListener("resize", updateFitScale);
 
-      return () => window.removeEventListener("resize", updateFitZoom);
+      return () => window.removeEventListener("resize", updateFitScale);
     }
 
-    const observer = new ResizeObserver(updateFitZoom);
+    const observer = new ResizeObserver(updateFitScale);
 
-    observer.observe(previewColumn);
+    if (previewColumn) {
+      observer.observe(previewColumn);
+    }
 
-    const viewport = previewColumn.querySelector(
-      ".tb-resume-paper-viewport",
-    );
-
-    if (viewport) {
-      observer.observe(viewport);
+    if (stageEl) {
+      observer.observe(stageEl);
     }
 
     return () => observer.disconnect();
-  }, [loading]);
+  }, [loading, activeTab]);
+
+  const activePreviewScale = useMemo(
+    () =>
+      resolvePreviewScale({
+        zoomMode,
+        fitScale,
+        manualZoomPercent: manualZoom,
+      }),
+    [fitScale, manualZoom, zoomMode],
+  );
+
+  const displayZoomPercent = Math.round(activePreviewScale * 100);
+
+  const commitResumeTitle = useCallback(async () => {
+    if (!resume || isArchived) return;
+
+    const trimmed = titleDraft.trim();
+
+    if (!trimmed) {
+      setTitleDraft(resume.title || "");
+      return;
+    }
+
+    if (trimmed === (resume.title || "").trim()) {
+      setTitleDraft(trimmed);
+      return;
+    }
+
+    if (isNewDraft) {
+      setResume((previous) => (previous ? { ...previous, title: trimmed } : previous));
+      setTitleDraft(trimmed);
+      return;
+    }
+
+    setSavingTitle(true);
+    setError("");
+
+    try {
+      const token = await getToken();
+      const result = await apiRequest(
+        `/resumes/${encodeURIComponent(resumeId)}`,
+        {
+          token,
+          method: "PATCH",
+          body: { title: trimmed },
+        },
+      );
+
+      const updated = result?.resume || result?.data?.resume || {};
+
+      if (updated.recordVersion !== undefined) {
+        recordVersionRef.current = updated.recordVersion;
+        setRecordVersion(updated.recordVersion);
+      }
+
+      setResume((previous) =>
+        previous
+          ? {
+              ...previous,
+              ...updated,
+              title: updated.title || trimmed,
+            }
+          : previous,
+      );
+      setTitleDraft(updated.title || trimmed);
+    } catch (requestError) {
+      setTitleDraft(resume.title || "");
+      setError(requestError.message || "Could not rename resume.");
+    } finally {
+      setSavingTitle(false);
+    }
+  }, [getToken, isArchived, isNewDraft, resume, resumeId, titleDraft]);
 
   const saveDraftNow = useCallback(async () => {
     if (saveInFlightRef.current) {
@@ -620,6 +738,9 @@ export default function ResumeStudioPage() {
               token,
               method: "POST",
               body: {
+                ...(titleDraftRef.current.trim()
+                  ? { title: titleDraftRef.current.trim() }
+                  : {}),
                 templateId: snapshot.templateId,
                 content: snapshot.content,
                 layout: snapshot.layout,
@@ -647,6 +768,8 @@ export default function ResumeStudioPage() {
           ...previous,
           ...updated,
         }));
+
+        refreshCareerState().catch(() => {});
 
         const sameDraft =
           JSON.stringify(latestDraftRef.current) ===
@@ -1055,13 +1178,8 @@ export default function ResumeStudioPage() {
     }));
   }
 
-  async function reloadServerDraft() {
-    const confirmed = window.confirm(
-      "Another tab may have saved a newer version. Reload the latest server draft and discard this tab's unsaved local edits?",
-    );
-
-    if (!confirmed) return;
-
+  async function executeReloadServerDraft() {
+    setConfirmDialog(null);
     setWorking(true);
     setError("");
     setNotice("");
@@ -1082,6 +1200,16 @@ export default function ResumeStudioPage() {
     } finally {
       setWorking(false);
     }
+  }
+
+  function reloadServerDraft() {
+    setConfirmDialog({
+      title: "Reload latest server draft?",
+      message:
+        "Another tab may have saved a newer version. Reload the latest server draft and discard this tab's unsaved local edits?",
+      confirmLabel: "Reload latest draft",
+      onConfirm: executeReloadServerDraft,
+    });
   }
 
   async function saveVersion() {
@@ -1396,17 +1524,10 @@ export default function ResumeStudioPage() {
     }
   }
 
-  async function restoreVersion() {
-    if (!selectedVersion) return;
+  async function executeRestoreVersion(versionToRestore) {
+    if (!versionToRestore) return;
 
-    if (
-      !window.confirm(
-        `Restore version ${selectedVersion.versionNumber}? This creates a new version and preserves the full history.`,
-      )
-    ) {
-      return;
-    }
-
+    setConfirmDialog(null);
     setWorking(true);
     setError("");
     setNotice("");
@@ -1417,7 +1538,7 @@ export default function ResumeStudioPage() {
       const token = await getToken();
 
       await apiRequest(
-        `/resumes/${resumeId}/versions/${selectedVersion.id}/restore`,
+        `/resumes/${resumeId}/versions/${versionToRestore.id}/restore`,
         {
           token,
           method: "POST",
@@ -1436,7 +1557,7 @@ export default function ResumeStudioPage() {
       await loadVersions();
 
       setNotice(
-        `Version ${selectedVersion.versionNumber} was restored as a new current version.`,
+        `Version ${versionToRestore.versionNumber} was restored as a new current version.`,
       );
 
       setActiveTab("Content");
@@ -1445,6 +1566,18 @@ export default function ResumeStudioPage() {
     } finally {
       setWorking(false);
     }
+  }
+
+  function restoreVersion() {
+    if (!selectedVersion) return;
+
+    const targetVersion = selectedVersion;
+    setConfirmDialog({
+      title: `Restore version ${targetVersion.versionNumber}?`,
+      message: `Restore version ${targetVersion.versionNumber}? This creates a new version and preserves the full history.`,
+      confirmLabel: "Restore version",
+      onConfirm: () => executeRestoreVersion(targetVersion),
+    });
   }
 
   async function openProfileRefresh() {
@@ -1801,19 +1934,22 @@ export default function ResumeStudioPage() {
     bulletIndex,
     text,
   }) {
-    changeContent((previous) => ({
-      ...previous,
-      [section]: previous[section].map((entry) =>
-        entry.entryId === entryId
-          ? {
-              ...entry,
-              bullets: (entry.bullets || []).map((bullet, index) =>
-                index === bulletIndex ? text : bullet,
-              ),
-            }
-          : entry,
-      ),
-    }));
+    changeContent((previous) => {
+      const targetList = Array.isArray(previous[section]) ? previous[section] : [];
+      return {
+        ...previous,
+        [section]: targetList.map((entry) =>
+          entry.entryId === entryId
+            ? {
+                ...entry,
+                bullets: (entry.bullets || []).map((bullet, index) =>
+                  index === bulletIndex ? text : bullet,
+                ),
+              }
+            : entry,
+        ),
+      };
+    });
 
     setNotice(
       "The accepted rewrite is now in your editable draft. Save a new version when ready.",
@@ -3205,32 +3341,57 @@ export default function ResumeStudioPage() {
             ← All resumes
           </Link>
 
-          <div className="eyebrow">RESUME STUDIO</div>
+          <input
+            type="text"
+            className="tb-resume-title-input"
+            value={titleDraft}
+            onChange={(event) => {
+              titleDraftRef.current = event.target.value;
+              setTitleDraft(event.target.value);
+            }}
+            onBlur={commitResumeTitle}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              } else if (event.key === "Escape") {
+                setTitleDraft(resume.title || "");
+                event.currentTarget.blur();
+              }
+            }}
+            disabled={isArchived || savingTitle}
+            aria-label="Resume title"
+            title={titleDraft || resume.title}
+            placeholder="Untitled resume"
+          />
 
-          <h1>{resume.title}</h1>
+          <div className="tb-resume-header-status-group">
+            <span
+              className={`tb-resume-save-state ${
+                saveState === "Saved"
+                  ? "saved"
+                  : saveState === "Conflict" || saveState === "Save failed"
+                    ? "failed"
+                    : "pending"
+              }`}
+            >
+              <i />
+              {savingTitle
+                ? "Renaming…"
+                : isSaving
+                  ? "Saving…"
+                  : saveState}
+            </span>
 
-          <p>
-            {resume.targetRole?.roleTitle || "Target role not set"} ·{" "}
-            {isHistorical
-              ? `Previewing version ${selectedVersion.versionNumber}`
-              : `Current version ${resume.currentVersionNumber}`}
-          </p>
+            <span className="tb-resume-meta-pill">
+              {resume.targetRole?.roleTitle || "Target role not set"} ·{" "}
+              {isHistorical
+                ? `v${selectedVersion.versionNumber} preview`
+                : `v${resume.currentVersionNumber}`}
+            </span>
+          </div>
         </div>
 
         <div className="tb-resume-header-actions">
-          <span
-            className={`tb-resume-save-state ${
-              saveState === "Saved"
-                ? "saved"
-                : saveState === "Conflict" || saveState === "Save failed"
-                  ? "failed"
-                  : "pending"
-            }`}
-          >
-            <i />
-            {isSaving ? "Saving…" : saveState}
-          </span>
-
           <button
             type="button"
             className="tb-resume-secondary-button"
@@ -3254,7 +3415,7 @@ export default function ResumeStudioPage() {
             onClick={() => saveDraftNow().catch(() => {})}
             disabled={working || isSaving || !isDirty}
           >
-            {isSaving ? "Saving�" : "Save draft"}
+            {isSaving ? "Saving…" : "Save draft"}
           </button>
 
           <button
@@ -3339,16 +3500,27 @@ export default function ResumeStudioPage() {
       ) : null}
 
       <nav className="tb-resume-tabs" aria-label="Resume Studio sections">
-        {TABS.map((tab) => (
-          <button
-            type="button"
-            key={tab}
-            className={activeTab === tab ? "active" : ""}
-            onClick={() => setActiveTab(tab)}
-          >
-            {tab}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab;
+          return (
+            <button
+              type="button"
+              key={tab}
+              className={isActive ? "active" : ""}
+              onClick={() => setActiveTab(tab)}
+            >
+              {isActive ? (
+                <m.span
+                  layoutId="resume-studio-tab-active"
+                  transition={SPRING_SNAPPY}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -z-10 rounded-lg bg-[var(--bg-active-nav)] ring-1 ring-[var(--color-soft-green)]/70"
+                />
+              ) : null}
+              <span className="relative z-10">{tab}</span>
+            </button>
+          );
+        })}
       </nav>
 
       <div
@@ -3468,6 +3640,28 @@ export default function ResumeStudioPage() {
             )
           ) : null}
 
+          {activeTab === "Resume Analysis" ? (
+            isArchived || isHistorical ? (
+              <div className="tb-resume-readonly-note">
+                Resume Analysis runs on active editable drafts. Return to the
+                current draft or duplicate this resume to run a deep audit.
+              </div>
+            ) : (
+              <div className="tb-resume-tab-panel">
+                <ResumeAnalysisPanel
+                  resumeId={resumeId}
+                  draft={draft}
+                  layout={layout}
+                  templateId={templateId}
+                  targetRoleTitle={resume?.targetRole?.roleTitle || ""}
+                  getToken={getToken}
+                  onApplyBulletRewrite={acceptOptimizedBullet}
+                  disabled={isArchived || isHistorical || working}
+                />
+              </div>
+            )
+          ) : null}
+
           {activeTab === "Tailor to a role" ? (
             isArchived || isHistorical ? (
               <div className="tb-resume-readonly-note">
@@ -3570,6 +3764,7 @@ export default function ResumeStudioPage() {
                 getToken={getToken}
                 beforeAiAction={prepareAiRequest}
                 onAcceptSuggestion={acceptJdSuggestion}
+                defaultTargetRoleTitle={resume?.targetRole?.roleTitle || ""}
                 disabled={isArchived || isHistorical || working}
               />
             </div>
@@ -3736,25 +3931,37 @@ export default function ResumeStudioPage() {
               <button
                 type="button"
                 onClick={() => {
-                  userZoomRef.current = true;
-                  setZoom((value) => Math.max(28, value - 5));
+                  const nextPercent = clampManualZoomPercent(displayZoomPercent - 5);
+                  setZoomMode("manual");
+                  setManualZoom(nextPercent);
                 }}
                 aria-label="Zoom out"
               >
                 −
               </button>
 
-              <span>{zoom}%</span>
+              <span>{displayZoomPercent}%</span>
 
               <button
                 type="button"
                 onClick={() => {
-                  userZoomRef.current = true;
-                  setZoom((value) => Math.min(110, value + 5));
+                  const nextPercent = clampManualZoomPercent(displayZoomPercent + 5);
+                  setZoomMode("manual");
+                  setManualZoom(nextPercent);
                 }}
                 aria-label="Zoom in"
               >
                 +
+              </button>
+
+              <button
+                type="button"
+                className={`tb-resume-zoom-fit-btn${zoomMode === "fit" ? " is-active" : ""}`}
+                onClick={() => setZoomMode("fit")}
+                aria-pressed={zoomMode === "fit"}
+                aria-label="Fit resume width to preview"
+              >
+                Fit
               </button>
             </div>
           </div>
@@ -3764,7 +3971,8 @@ export default function ResumeStudioPage() {
             targetRole={previewRole}
             templateId={previewTemplate}
             layout={previewLayout}
-            zoom={zoom}
+            scale={activePreviewScale}
+            stageRef={previewStageRef}
           />
 
           <div className="tb-resume-preview-footer">
@@ -3957,6 +4165,37 @@ export default function ResumeStudioPage() {
               disabled={working}
             >
               Export anyway
+            </button>
+          </div>
+        </Modal>
+      ) : null}
+
+      {confirmDialog ? (
+        <Modal
+          title={confirmDialog.title}
+          onClose={() => {
+            if (!working) setConfirmDialog(null);
+          }}
+        >
+          <p className="tb-resume-modal-intro">{confirmDialog.message}</p>
+
+          <div className="tb-resume-modal-actions">
+            <button
+              type="button"
+              className="tb-resume-secondary-button"
+              onClick={() => setConfirmDialog(null)}
+              disabled={working}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              className="tb-resume-primary-button"
+              onClick={confirmDialog.onConfirm}
+              disabled={working}
+            >
+              {working ? "Working…" : confirmDialog.confirmLabel}
             </button>
           </div>
         </Modal>

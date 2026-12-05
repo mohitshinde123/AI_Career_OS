@@ -10,12 +10,14 @@ import { ResumeAIError } from "./resume-ai.errors.js";
  * fallback chain is intentionally limited to the two confirmed model IDs.
  */
 export const GEMINI_MODEL =
-  String(process.env.GEMINI_MODEL || "gemini-3.8-flash").trim() ||
-  "gemini-3.8-flash";
+  String(process.env.GEMINI_MODEL || "gemini-4-hydrogen").trim() ||
+  "gemini-4-hydrogen";
 
 const FALLBACK_MODELS = Object.freeze([
-  "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
+  "gemini-4-hydrogen",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
 ]);
 
 export const GEMINI_MODEL_CANDIDATES = Object.freeze(
@@ -27,9 +29,11 @@ const PROVIDER_FAILURE_MESSAGE =
 const PROVIDER_UNAVAILABLE_MESSAGE =
   "Gemini is temporarily unavailable. Your resume data has not been changed. Please retry shortly.";
 const MODEL_UNAVAILABLE_MESSAGE =
-  "No available Gemini Flash or Pro model was found for this API key.";
+  "No available Gemini model was found for this API key.";
 const NOT_CONFIGURED_MESSAGE =
-  "Resume AI is not configured. Add GROQ_API_KEY or GEMINI_API_KEY to the server environment and restart the API.";
+  "Resume AI is not configured. Add a valid GEMINI_API_KEY in Settings > Secrets and restart the server.";
+const INVALID_API_KEY_MESSAGE =
+  "Your Gemini API key was rejected or lacks permission. Please check or select a valid GEMINI_API_KEY in Settings > Secrets and try again.";
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 const PERMANENT_CLIENT_STATUSES = new Set([400, 401, 403]);
@@ -140,8 +144,18 @@ function prepareGeminiResponseSchema(schema) {
   return cloneSchemaValue(schema, GEMINI_RESPONSE_SCHEMA_KEYS);
 }
 
+export function normalizeEnvSecret(value) {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return "";
+  const unquoted = trimmed.replace(/^(['"])([\s\S]*)\1$/, "$2").trim();
+  if (/^(?:your[_-].*|replace[_-].*|placeholder|changeme|undefined|null)$/i.test(unquoted)) {
+    return "";
+  }
+  return unquoted;
+}
+
 function getApiKey() {
-  return String(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || "").trim();
+  return normalizeEnvSecret(process.env.GEMINI_API_KEY || env.GEMINI_API_KEY || "");
 }
 
 function redactSensitiveText(value, apiKey = "") {
@@ -245,8 +259,27 @@ function providerStatusText(errorInfo) {
     .toUpperCase();
 }
 
+export function isApiKeyOrPermissionError(errorInfo) {
+  const status = normalizedStatus(errorInfo);
+  if (status === 401 || status === 403) return true;
+  const text = [
+    errorInfo?.message,
+    errorInfo?.sdkMessage,
+    errorInfo?.providerStatus,
+    JSON.stringify(errorInfo?.errorDetails ?? null),
+  ]
+    .join(" ")
+    .toLowerCase();
+  return /api_key_invalid|api key not valid|invalid api key|permission_denied|unauthenticated|api key expired/.test(
+    text,
+  );
+}
+
 function isPermanentClientError(errorInfo) {
-  return PERMANENT_CLIENT_STATUSES.has(normalizedStatus(errorInfo));
+  return (
+    PERMANENT_CLIENT_STATUSES.has(normalizedStatus(errorInfo)) ||
+    isApiKeyOrPermissionError(errorInfo)
+  );
 }
 
 function isModelNotFound(errorInfo) {
@@ -342,7 +375,12 @@ function logGeminiSdkError(error, apiKey, model, options = {}) {
     willRetry: Boolean(options.willRetry),
     willFallback: Boolean(options.willFallback),
   };
-  console.error("[ResumeAI] Gemini SDK request failed", record);
+  const isRecoverable = Boolean(options.willRetry || options.willFallback);
+  if (isRecoverable) {
+    console.warn("[ResumeAI] Gemini SDK attempt failed; retrying or rotating model", record);
+  } else {
+    console.error("[ResumeAI] Gemini SDK request failed", record);
+  }
   return { errorInfo: info, diagnosticHint };
 }
 
@@ -375,6 +413,9 @@ async function getGeminiClient() {
       apiKey,
       httpOptions: {
         timeout: 60000,
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
         retryOptions: {
           // The service controls model rotation and retry timing itself.
           attempts: 1,
@@ -435,13 +476,16 @@ function parseJsonText(text) {
   }
 }
 
-function createPermanentProviderError(errorInfo, model, apiKey) {
-  const status = normalizedStatus(errorInfo) || 502;
+export function createPermanentProviderError(errorInfo, model, apiKey) {
+  const isKeyIssue = isApiKeyOrPermissionError(errorInfo);
+  const status = isKeyIssue ? 503 : normalizedStatus(errorInfo) || 502;
+  const code = isKeyIssue ? "AI_API_KEY_INVALID" : "AI_PROVIDER_FAILED";
+  const userMessage = isKeyIssue ? INVALID_API_KEY_MESSAGE : PROVIDER_FAILURE_MESSAGE;
   const diagnosticHint = buildDevelopmentDiagnosticHint(errorInfo, model);
   return new ResumeAIError(
-    PROVIDER_FAILURE_MESSAGE,
+    userMessage,
     status,
-    "AI_PROVIDER_FAILED",
+    code,
     {
       provider: "Google Gemini",
       model,
@@ -559,8 +603,29 @@ async function discoverAvailableFlashOrProModels(client, excludedModels, apiKey)
     .map((item) => item.model);
 }
 
+export function buildGeminiModelRequest(baseRequest, model) {
+  const isGemini4 = /^gemini-4(?:-|$)/i.test(String(model || "").trim());
+  const nextConfig = { ...(baseRequest?.config || {}) };
+  if (isGemini4) {
+    // Gemini 4 models reject deprecated sampling parameters and count thinking
+    // tokens toward maxOutputTokens, so omit both on gemini-4-* calls.
+    delete nextConfig.temperature;
+    delete nextConfig.topP;
+    delete nextConfig.topK;
+    delete nextConfig.candidateCount;
+    delete nextConfig.maxOutputTokens;
+  }
+  return {
+    ...baseRequest,
+    model,
+    config: nextConfig,
+  };
+}
+
 async function generateWithModel(client, request, model) {
-  const response = await client.models.generateContent({ ...request, model });
+  const response = await client.models.generateContent(
+    buildGeminiModelRequest(request, model),
+  );
   return parseJsonText(response?.text);
 }
 
@@ -587,8 +652,12 @@ const GROQ_TRANSIENT_HTTP_STATUSES = new Set([
   504,
 ]);
 
+const GROQ_MAX_TOKENS_CAP = 4096;
+const GROQ_AUTH_COOLDOWN_MS = 10 * 60 * 1000;
+let groqAuthFailureCache = null;
+
 function getGroqApiKey() {
-  return String(env.GROQ_API_KEY || process.env.GROQ_API_KEY || "").trim();
+  return normalizeEnvSecret(process.env.GROQ_API_KEY || env.GROQ_API_KEY || "");
 }
 
 function getGroqPrimaryModel() {
@@ -597,11 +666,70 @@ function getGroqPrimaryModel() {
   ).trim() || DEFAULT_GROQ_MODEL;
 }
 
-function isGeneralGroqChatModel(modelId) {
+export function isGroqAuthCooldownActive(apiKey) {
+  if (!apiKey || !groqAuthFailureCache) return false;
+  if (groqAuthFailureCache.apiKey !== apiKey) return false;
+  if (Date.now() >= groqAuthFailureCache.expiresAt) {
+    groqAuthFailureCache = null;
+    return false;
+  }
+  return true;
+}
+
+export function markGroqAuthFailed(apiKey) {
+  if (!apiKey) return;
+  groqAuthFailureCache = {
+    apiKey,
+    expiresAt: Date.now() + GROQ_AUTH_COOLDOWN_MS,
+  };
+}
+
+export function resetGroqAuthFailureCache() {
+  groqAuthFailureCache = null;
+}
+
+export function clampGroqMaxTokens(maxOutputTokens) {
+  const numeric = Number(maxOutputTokens);
+  if (!Number.isFinite(numeric) || numeric <= 0) return GROQ_MAX_TOKENS_CAP;
+  return Math.min(Math.max(256, Math.floor(numeric)), GROQ_MAX_TOKENS_CAP);
+}
+
+export function isGeneralGroqChatModel(modelId) {
   const normalized = String(modelId || "").trim().toLowerCase();
   if (!normalized) return false;
-  return !/(?:^|[-_/.])(whisper|tts|guard|embed)(?:[-_/.]|$)/i.test(normalized) &&
-    !/(whisper|text-to-speech|embedding|moderation)/i.test(normalized);
+  if (
+    /(?:^|[-_/.])(whisper|tts|guard|safeguard|embed|orpheus|playai|compound|rerank|moderation)(?:[-_/.]|$)/i.test(
+      normalized,
+    ) ||
+    /(whisper|text-to-speech|embedding|moderation|prompt-guard|vision-preview)/i.test(
+      normalized,
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function scoreGroqChatModel(modelId) {
+  const id = String(modelId || "").toLowerCase();
+  if (/llama-3\.3-70b/.test(id)) return 0;
+  if (/llama-3\.1-8b-instant/.test(id)) return 1;
+  if (/llama-4|llama-3\./.test(id)) return 2;
+  if (/qwen|mixtral|gemma/.test(id)) return 3;
+  return 4;
+}
+
+export function isGroqJsonValidationError(errorInfo) {
+  const status = Number(errorInfo?.status);
+  if (status !== 400) return false;
+  const text = [
+    errorInfo?.providerStatus,
+    errorInfo?.message,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return /json_validate_failed|failed to generate json|response_format|json_object/.test(text);
 }
 
 async function discoverGroqChatModel(apiKey, excludedModels = []) {
@@ -644,13 +772,16 @@ async function discoverGroqChatModel(apiKey, excludedModels = []) {
       excludedModels.map((model) => String(model).trim().toLowerCase()),
     );
     const models = Array.isArray(body?.data) ? body.data : [];
-    const candidate = models.find((model) => {
-      const id = String(model?.id || "").trim();
-      return id &&
-        !excluded.has(id.toLowerCase()) &&
-        model.active !== false &&
-        isGeneralGroqChatModel(id);
-    });
+    const eligible = models
+      .filter((model) => {
+        const id = String(model?.id || "").trim();
+        return id &&
+          !excluded.has(id.toLowerCase()) &&
+          model.active !== false &&
+          isGeneralGroqChatModel(id);
+      })
+      .sort((a, b) => scoreGroqChatModel(a.id) - scoreGroqChatModel(b.id));
+    const candidate = eligible[0];
 
     if (!candidate?.id) {
       throw new Error("Groq did not return an available general chat model.");
@@ -770,7 +901,14 @@ function logGroqFailure(error, apiKey, model, attempt, options = {}) {
       : "Groq rejected the request or returned an unusable response.";
   }
 
-  console.error("[ResumeAI] Groq request failed", record);
+  const isRecoverable = Boolean(
+    options.willRetry || options.willDiscoverModel || options.willFallbackToGemini,
+  );
+  if (isRecoverable) {
+    console.warn("[ResumeAI] Groq attempt failed; retrying or falling back", record);
+  } else {
+    console.error("[ResumeAI] Groq request failed", record);
+  }
   return info;
 }
 
@@ -781,6 +919,20 @@ function createExhaustedGroqError(failures, apiKey) {
     providerStatus: failure.errorInfo.providerStatus,
     message: redactSensitiveText(failure.errorInfo.message, apiKey),
   }));
+  const hasAuthFailure = failures.some((failure) => {
+    const status = Number(failure.errorInfo?.status);
+    return status === 401 || status === 403;
+  });
+
+  if (hasAuthFailure) {
+    return new ResumeAIError(
+      "Your Groq API key was rejected or lacks permission. Please verify GROQ_API_KEY or configure a valid GEMINI_API_KEY in Settings > Secrets.",
+      503,
+      "AI_API_KEY_INVALID",
+      { attemptedModels },
+    );
+  }
+
   const allFailuresTransient = failures.length > 0 && failures.every(
     (failure) => failure.kind === "transient",
   );
@@ -808,6 +960,7 @@ async function generateWithGroqModel({
   systemMessage,
   prompt,
   maxOutputTokens,
+  useJsonObjectMode = true,
 }) {
   if (typeof fetch !== "function") {
     throw new Error("Node.js native fetch is not available in this runtime.");
@@ -817,22 +970,24 @@ async function generateWithGroqModel({
   const timeout = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);
 
   try {
+    const requestBody = {
+      model,
+      messages: [
+        { role: "system", content: systemMessage },
+        { role: "user", content: String(prompt || "") },
+      ],
+      temperature: 0.2,
+      max_tokens: clampGroqMaxTokens(maxOutputTokens),
+      ...(useJsonObjectMode ? { response_format: { type: "json_object" } } : {}),
+    };
+
     const response = await fetch(GROQ_API_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: systemMessage },
-          { role: "user", content: String(prompt || "") },
-        ],
-        temperature: 0.2,
-        max_tokens: maxOutputTokens,
-        response_format: { type: "json_object" },
-      }),
+      body: JSON.stringify(requestBody),
       signal: controller.signal,
     });
 
@@ -872,6 +1027,7 @@ async function generateWithGroq({
   responseJsonSchema,
   responseSchema,
   maxOutputTokens,
+  hasGeminiFallback = false,
 }) {
   const systemMessage = createGroqSystemMessage({
     systemInstruction,
@@ -881,9 +1037,11 @@ async function generateWithGroq({
   const primaryModel = getGroqPrimaryModel();
   const failures = [];
   let primaryError = null;
+  let useJsonObjectMode = true;
 
   // Retry the configured primary model up to two additional times for
-  // transient network/socket/timeout and transient HTTP failures.
+  // transient network/socket/timeout and transient HTTP failures, plus
+  // one automatic fallback without json_object strict mode on HTTP 400 json_validate_failed.
   for (let attempt = 1; attempt <= GROQ_NETWORK_RETRY_LIMIT + 1; attempt += 1) {
     try {
       const value = await generateWithGroqModel({
@@ -892,57 +1050,84 @@ async function generateWithGroq({
         systemMessage,
         prompt,
         maxOutputTokens,
+        useJsonObjectMode,
       });
       return { ok: true, value };
     } catch (error) {
+      const errorInfo = getGroqErrorInfo(error);
+      const isTransient = isTransientGroqFailure(errorInfo, error);
+      const isJsonValidationRetry =
+        useJsonObjectMode &&
+        attempt <= GROQ_NETWORK_RETRY_LIMIT &&
+        isGroqJsonValidationError(errorInfo);
+      const isAuthRejected =
+        Number(errorInfo.status) === 401 || Number(errorInfo.status) === 403;
+      const willRetry =
+        isJsonValidationRetry || (isTransient && attempt <= GROQ_NETWORK_RETRY_LIMIT);
+      const willDiscoverModel = !willRetry && !isAuthRejected;
+      const willFallbackToGemini = !willRetry && !willDiscoverModel && hasGeminiFallback;
+
       const info = logGroqFailure(error, apiKey, primaryModel, attempt, {
-        willRetry:
-          attempt <= GROQ_NETWORK_RETRY_LIMIT &&
-          isTransientGroqFailure(getGroqErrorInfo(error), error),
-        willDiscoverModel: attempt === GROQ_NETWORK_RETRY_LIMIT + 1 ||
-          Number(getGroqErrorInfo(error).status) === 404,
+        willRetry,
+        willDiscoverModel,
+        willFallbackToGemini,
       });
 
       primaryError = error;
       failures.push({
         model: primaryModel,
-        kind: isTransientGroqFailure(info, error) ? "transient" : "other",
+        kind: isTransient ? "transient" : "other",
         errorInfo: info,
       });
 
-      const isTransient = isTransientGroqFailure(info, error);
+      if (isAuthRejected) {
+        markGroqAuthFailed(apiKey);
+        break;
+      }
+
+      if (isJsonValidationRetry) {
+        useJsonObjectMode = false;
+        continue;
+      }
+
       if (!isTransient || attempt > GROQ_NETWORK_RETRY_LIMIT) break;
 
       await sleep(GROQ_NETWORK_RETRY_DELAY_MS);
     }
   }
 
+  // Skip /models discovery when Groq rejected the API key itself (401/403)
+  // so we fall back cleanly to Google Gemini without a redundant GroqModelsAPIError.
+  const primaryStatus = Number(getGroqErrorInfo(primaryError)?.status);
+  const groqAuthRejected = primaryStatus === 401 || primaryStatus === 403;
+
   // If the configured model failed (including HTTP 404), ask Groq which
   // general chat models are currently available to this API key.
   let discoveredModel = null;
-  try {
-    discoveredModel = await discoverGroqChatModel(apiKey, [primaryModel]);
-  } catch (error) {
-    const info = logGroqFailure(
-      error,
-      apiKey,
-      "models.list",
-      1,
-      {
-        operation: "models.list",
-        willFallbackToGemini: true,
-      },
-    );
-    failures.push({
-      model: "models.list",
-      kind: isTransientGroqFailure(info, error) ? "transient" : "other",
-      errorInfo: info,
-    });
+  if (!groqAuthRejected) {
+    try {
+      discoveredModel = await discoverGroqChatModel(apiKey, [primaryModel]);
+    } catch (error) {
+      const info = logGroqFailure(
+        error,
+        apiKey,
+        "models.list",
+        1,
+        {
+          operation: "models.list",
+          willFallbackToGemini: hasGeminiFallback,
+        },
+      );
+      failures.push({
+        model: "models.list",
+        kind: isTransientGroqFailure(info, error) ? "transient" : "other",
+        errorInfo: info,
+      });
+    }
   }
 
   if (discoveredModel) {
-    // The discovered model is attempted with the same bounded network retry
-    // policy, so a temporary socket issue does not immediately abandon Groq.
+    let discoveredUseJsonObjectMode = true;
     for (let attempt = 1; attempt <= GROQ_NETWORK_RETRY_LIMIT + 1; attempt += 1) {
       try {
         const value = await generateWithGroqModel({
@@ -951,22 +1136,33 @@ async function generateWithGroq({
           systemMessage,
           prompt,
           maxOutputTokens,
+          useJsonObjectMode: discoveredUseJsonObjectMode,
         });
         return { ok: true, value };
       } catch (error) {
+        const errorInfo = getGroqErrorInfo(error);
+        const isTransient = isTransientGroqFailure(errorInfo, error);
+        const isJsonValidationRetry =
+          discoveredUseJsonObjectMode &&
+          attempt <= GROQ_NETWORK_RETRY_LIMIT &&
+          isGroqJsonValidationError(errorInfo);
+        const willRetry =
+          isJsonValidationRetry || (isTransient && attempt <= GROQ_NETWORK_RETRY_LIMIT);
+
         const info = logGroqFailure(error, apiKey, discoveredModel, attempt, {
-          willRetry:
-            attempt <= GROQ_NETWORK_RETRY_LIMIT &&
-            isTransientGroqFailure(getGroqErrorInfo(error), error),
-          willFallbackToGemini: attempt === GROQ_NETWORK_RETRY_LIMIT + 1,
+          willRetry,
+          willFallbackToGemini: !willRetry && hasGeminiFallback,
         });
         failures.push({
           model: discoveredModel,
-          kind: isTransientGroqFailure(info, error) ? "transient" : "other",
+          kind: isTransient ? "transient" : "other",
           errorInfo: info,
         });
 
-        const isTransient = isTransientGroqFailure(info, error);
+        if (isJsonValidationRetry) {
+          discoveredUseJsonObjectMode = false;
+          continue;
+        }
         if (!isTransient || attempt > GROQ_NETWORK_RETRY_LIMIT) break;
         await sleep(GROQ_NETWORK_RETRY_DELAY_MS);
       }
@@ -1207,7 +1403,8 @@ export async function generateStructuredJson({
     responseSchema !== undefined ? prepareGeminiResponseSchema(responseSchema) : undefined;
 
   const groqApiKey = getGroqApiKey();
-  if (groqApiKey) {
+  const hasGeminiFallback = Boolean(getApiKey());
+  if (groqApiKey && !(hasGeminiFallback && isGroqAuthCooldownActive(groqApiKey))) {
     const groqResult = await generateWithGroq({
       apiKey: groqApiKey,
       systemInstruction,
@@ -1215,6 +1412,7 @@ export async function generateStructuredJson({
       responseJsonSchema: preparedResponseJsonSchema,
       responseSchema: preparedResponseSchema,
       maxOutputTokens,
+      hasGeminiFallback,
     });
 
     if (groqResult?.ok === true) {
@@ -1223,7 +1421,7 @@ export async function generateStructuredJson({
 
     // The Groq provider has exhausted its primary and discovered-model
     // attempts. Continue to Gemini only when a Gemini key is configured.
-    if (!getApiKey()) {
+    if (!hasGeminiFallback) {
       throw groqResult.error;
     }
 
@@ -1232,7 +1430,7 @@ export async function generateStructuredJson({
     );
   }
 
-  if (!getApiKey()) {
+  if (!hasGeminiFallback) {
     cachedClient = null;
     throw new ResumeAIError(
       NOT_CONFIGURED_MESSAGE,

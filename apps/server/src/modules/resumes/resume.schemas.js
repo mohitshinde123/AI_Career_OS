@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   CreateResumeSchema,
+  ResumeContentSchema,
+  ResumeLayoutSchema,
   RenameResumeSchema,
   UpdateResumeDraftSchema,
   UpdateResumeTargetRoleSchema,
@@ -23,12 +25,12 @@ export const resumeListQuerySchema = z.object({
   status: z.enum(['active', 'archived', 'all']).default('active'),
 }).strict();
 
-// Uses the shared contract:
-// - title is optional
-// - templateId accepts all RESUME_TEMPLATE_IDS and defaults to classic-ats
-// - targetRole is optional
-// - unknown fields are rejected
-export const createResumeSchema = CreateResumeSchema;
+// Uses the shared contract plus optional Zod-validated initial content/layout payloads.
+// Unknown fields are rejected via .strict().
+export const createResumeSchema = CreateResumeSchema.extend({
+  content: ResumeContentSchema.optional(),
+  layout: ResumeLayoutSchema.optional(),
+}).strict();
 
 export const renameResumeSchema = RenameResumeSchema;
 
@@ -54,3 +56,11 @@ export const createResumeVersionSchema =
 
 export const restoreResumeVersionSchema =
   RestoreResumeVersionSchema;
+
+export const archiveResumeSchema = z.object({
+  expectedRecordVersion: z.number().int().min(0),
+}).strict();
+
+export const duplicateResumeSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+}).strict();

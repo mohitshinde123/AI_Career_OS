@@ -88,18 +88,54 @@ export function errorHandler(error, req, res, next) {
     });
   }
 
-  if (
-    Number.isInteger(error?.statusCode)
-    && error.statusCode >= 400
-    && error.statusCode < 500
-  ) {
-    return res.status(error.statusCode).json({
+  if (error?.type === 'entity.too.large' || error?.status === 413 || error?.statusCode === 413) {
+    return res.status(413).json({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'The submitted payload exceeds the maximum allowed size.',
+        requestId: req.requestId,
+      },
+    });
+  }
+
+  const clientStatus = Number.isInteger(error?.statusCode)
+    ? error.statusCode
+    : (Number.isInteger(error?.status) ? error.status : null);
+
+  if (clientStatus && clientStatus >= 400 && clientStatus < 500) {
+    return res.status(clientStatus).json({
       error: {
         code: error.code || 'REQUEST_REJECTED',
         message: error.message || 'The request could not be completed.',
         ...(error.details !== undefined
           ? { details: error.details }
           : {}),
+        requestId: req.requestId,
+      },
+    });
+  }
+
+  if (/clerkMiddleware/i.test(error?.message || '')) {
+    return res.status(503).json({
+      error: {
+        code: 'AUTH_NOT_CONFIGURED',
+        message: 'Authentication is not configured for this environment.',
+        requestId: req.requestId,
+      },
+    });
+  }
+
+  if (
+    error?.name === 'MongooseError'
+    || error?.name === 'MongoNetworkError'
+    || error?.name === 'MongoServerSelectionError'
+    || /buffering timed out|Client must be connected/i.test(error?.message || '')
+  ) {
+    console.warn('[TalentBridge] Database offline — request could not be completed');
+    return res.status(503).json({
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'Database is temporarily unavailable. Configure MONGODB_URI to enable persistence.',
         requestId: req.requestId,
       },
     });

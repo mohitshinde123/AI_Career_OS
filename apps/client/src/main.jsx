@@ -1,43 +1,50 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ClerkProvider } from '@clerk/react';
-import { BrowserRouter, useNavigate } from 'react-router-dom';
-import App from './app/App.jsx';
+import { BrowserRouter, useLocation } from 'react-router-dom';
+import { PageLoader } from './components/Feedback.jsx';
+import PublicZeroAuthApp from './app/PublicZeroAuthApp.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
+import './index.css';
 import './styles/global.css';
 
-const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+const ClerkAppShell = lazy(() => import('./app/ClerkAppShell.jsx'));
+
+const publishableKey = String(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '').trim();
+const isValidPublishableKey = /^pk_(test|live)_/.test(publishableKey);
 const root = createRoot(document.getElementById('root'));
 
-function ClerkRouterProvider() {
-  const navigate = useNavigate();
+const configurationErrorMessage = !publishableKey
+  ? 'VITE_CLERK_PUBLISHABLE_KEY is missing. Copy .env.example to .env, add your Clerk publishable key, and restart the development server.'
+  : 'VITE_CLERK_PUBLISHABLE_KEY is malformed. Expected a Clerk publishable key starting with pk_test_ (development) or pk_live_ (production).';
+
+function isPublicZeroAuthPath(pathname) {
+  return pathname.startsWith('/p/') || pathname.startsWith('/u/');
+}
+
+function RootRouterShell() {
+  const { pathname } = useLocation();
+
+  if (isPublicZeroAuthPath(pathname)) {
+    return <PublicZeroAuthApp />;
+  }
 
   return (
-    <ClerkProvider
-      publishableKey={publishableKey}
-      signInUrl="/sign-in"
-      signUpUrl="/sign-up"
-      signInFallbackRedirectUrl="/dashboard"
-      signUpFallbackRedirectUrl="/onboarding"
-      routerPush={(to) => navigate(to)}
-      routerReplace={(to) => navigate(to, { replace: true })}
-    >
-      <App />
-    </ClerkProvider>
+    <Suspense fallback={<PageLoader label="Loading TalentBridge" />}>
+      <ClerkAppShell
+        publishableKey={publishableKey}
+        isValidPublishableKey={isValidPublishableKey}
+        configurationError={configurationErrorMessage}
+      />
+    </Suspense>
   );
 }
 
 root.render(
   <React.StrictMode>
-    <BrowserRouter>
-      {publishableKey ? (
-        <ClerkRouterProvider />
-      ) : (
-        <App
-          configurationError={
-            'VITE_CLERK_PUBLISHABLE_KEY is missing. Copy .env.example to .env, add your Clerk publishable key, and restart the development server.'
-          }
-        />
-      )}
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <RootRouterShell />
+      </BrowserRouter>
+    </ThemeProvider>
   </React.StrictMode>,
 );

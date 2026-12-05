@@ -6,10 +6,17 @@ import {
   EDUCATION_OPTIONS,
   EXPERIENCE_OPTIONS,
   CAREER_GOAL_OPTIONS,
-  WORK_PREFERENCE_OPTIONS,
 } from "@talentbridge/contracts";
 import { InlineError, PageLoader } from "../../components/Feedback.jsx";
+import { TalentBridgeLogo } from "../../components/ui/TalentBridgeLogo.jsx";
+import { ThemeToggle } from "../../context/ThemeContext.jsx";
 import { apiRequest } from "../../lib/api.js";
+import { useCareerState } from "../../lib/career-state.jsx";
+import {
+  matchPublishedRoleByTitleOrId,
+  resolveIndustryForRole,
+} from "../../lib/career-selection-helpers.js";
+import { extractRequirementSkillLabel } from "../career-directory/catalog-display.js";
 
 const GOAL_DETAILS = {
   senior_growth: {
@@ -25,18 +32,21 @@ const GOAL_DETAILS = {
     icon: "⇄",
   },
 };
+
 const MAIN_GOALS = CAREER_GOAL_OPTIONS.map(([value, title]) => ({
   value,
   title,
   ...GOAL_DETAILS[value],
 }));
-const WORK_OPTIONS = WORK_PREFERENCE_OPTIONS.map(([value]) => value);
+
 const STEP_META = [
   { title: "Your starting point", subtitle: "Experience & background" },
-  { title: "Your direction", subtitle: "Goals & preferences" },
-  { title: "Your strengths", subtitle: "Skills & resume" },
-  { title: "Your personal plan", subtitle: "Meet your career workspace" },
+  { title: "Your direction", subtitle: "Goal & published track" },
+  { title: "Your skills", subtitle: "Claimed skills & pace" },
+  { title: "Activate workspace", subtitle: "Review & initialize" },
 ];
+
+const CUSTOM_ROLE_SENTINEL = "__custom__";
 
 const initialForm = {
   preferredName: "",
@@ -83,6 +93,24 @@ function editableProfile(profile = {}) {
   };
 }
 
+function ShieldIcon({ className = "h-4 w-4 shrink-0 text-[var(--color-primary)]" }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3 5 6v6c0 5 3.5 8 7 9 3.5-1 7-4 7-9V6l-7-3Z" />
+      <path d="m9.5 12 1.8 1.8 3.7-3.8" />
+    </svg>
+  );
+}
+
 function SelectField({
   id,
   label,
@@ -99,6 +127,7 @@ function SelectField({
       </span>
       <select
         id={id}
+        className="bg-[var(--input-bg)] text-[var(--text-primary)]"
         value={value}
         required={required}
         onChange={(event) => onChange(event.target.value)}
@@ -139,20 +168,6 @@ function FormStep({ number, title, description, children }) {
   );
 }
 
-function SummaryRow({ label, value, onEdit }) {
-  return (
-    <div className="tb-onboard-summary-row">
-      <div>
-        <span>{label}</span>
-        <strong>{value || "Not provided"}</strong>
-      </div>
-      <button type="button" className="tb-onboard-edit" onClick={onEdit}>
-        Edit
-      </button>
-    </div>
-  );
-}
-
 function formatOption(value, options) {
   return options.find(([key]) => key === value)?.[1] || value || "";
 }
@@ -161,29 +176,76 @@ export default function OnboardingPage() {
   const { getToken } = useAuth();
   const { user } = useUser();
   const navigate = useNavigate();
+  const { refreshCareerState } = useCareerState();
+
   const [form, setForm] = useState({
     ...initialForm,
     preferredName: user?.firstName || "",
   });
+  const [publishedRoles, setPublishedRoles] = useState([]);
+  const [selectedRoleChoice, setSelectedRoleChoice] = useState("");
+  const [selectedIndustryId, setSelectedIndustryId] = useState("");
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState("");
   const [skillInput, setSkillInput] = useState("");
+  const [starterSkillsByRoleId, setStarterSkillsByRoleId] = useState({});
 
   const load = useCallback(
     async (signal) => {
       try {
         const token = await getToken();
-        const result = await apiRequest("/me", { token, signal });
-        if (result.onboardingCompleted) {
+        const [meResult, rolesResult] = await Promise.all([
+          apiRequest("/me", { token, signal }),
+          apiRequest("/roles?page=1&limit=24", { token, signal }).catch(() => ({
+            items: [],
+          })),
+        ]);
+
+        if (meResult.onboardingCompleted) {
           navigate("/dashboard", { replace: true });
           return;
         }
-        if (result.profile) {
-          setForm(editableProfile(result.profile));
-          const savedStep = Number(result.profile.onboardingStep || 1);
+
+        const availableRoles = rolesResult?.items || [];
+        setPublishedRoles(availableRoles);
+
+        if (meResult.profile) {
+          const nextForm = editableProfile(meResult.profile);
+          setForm(nextForm);
+          const savedStep = Number(meResult.profile.onboardingStep || 1);
           setStep(Math.min(4, Math.max(1, savedStep)));
+
+          const matched = matchPublishedRoleByTitleOrId(availableRoles, {
+            selectedRoleId: meResult.profile.selectedRoleId,
+            targetRole: nextForm.targetRole,
+          });
+          if (matched) {
+            setSelectedRoleChoice(matched.roleId);
+            setSelectedIndustryId(
+              resolveIndustryForRole(matched, meResult.profile.selectedIndustryId),
+            );
+          } else if (nextForm.targetRole.trim()) {
+            setSelectedRoleChoice(CUSTOM_ROLE_SENTINEL);
+            setSelectedIndustryId("");
+          } else if (availableRoles.length === 1) {
+            // Single live track available: pre-highlight it cleanly so new users avoid friction
+            const soleRole = availableRoles[0];
+            setSelectedRoleChoice(soleRole.roleId);
+            setSelectedIndustryId(resolveIndustryForRole(soleRole));
+            setForm((prev) => ({ ...prev, targetRole: soleRole.title }));
+          }
+        } else if (availableRoles.length === 1) {
+          const soleRole = availableRoles[0];
+          setSelectedRoleChoice(soleRole.roleId);
+          setSelectedIndustryId(resolveIndustryForRole(soleRole));
+          setForm((prev) => ({
+            ...prev,
+            preferredName: prev.preferredName || user?.firstName || "",
+            targetRole: soleRole.title,
+          }));
         }
       } catch (requestError) {
         if (requestError.name !== "AbortError") setError(requestError.message);
@@ -191,7 +253,7 @@ export default function OnboardingPage() {
         setLoading(false);
       }
     },
-    [getToken, navigate],
+    [getToken, navigate, user?.firstName],
   );
 
   useEffect(() => {
@@ -199,6 +261,65 @@ export default function OnboardingPage() {
     load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  const selectedPublishedRole = useMemo(
+    () =>
+      selectedRoleChoice && selectedRoleChoice !== CUSTOM_ROLE_SENTINEL
+        ? publishedRoles.find((role) => role.roleId === selectedRoleChoice) || null
+        : null,
+    [publishedRoles, selectedRoleChoice],
+  );
+
+  // Load canonical starter skills for the selected published role so users can
+  // add recognized role skills in 1 tap on Step 3 without guessing skill names.
+  useEffect(() => {
+    const roleId = selectedPublishedRole?.roleId;
+    if (!roleId || starterSkillsByRoleId[roleId]) return undefined;
+
+    const controller = new AbortController();
+    let active = true;
+
+    (async () => {
+      try {
+        const token = await getToken();
+        const result = await apiRequest(
+          `/roles/${encodeURIComponent(roleId)}/path`,
+          { token, signal: controller.signal },
+        );
+        if (!active) return;
+        const rawSkills = Array.isArray(result?.path?.skills)
+          ? result.path.skills
+          : [];
+        const uniqueNames = [];
+        const seen = new Set();
+        for (const item of rawSkills) {
+          const name = extractRequirementSkillLabel(item);
+          const key = name.toLowerCase();
+          if (name && !seen.has(key)) {
+            seen.add(key);
+            uniqueNames.push(name);
+          }
+          if (uniqueNames.length >= 10) break;
+        }
+        setStarterSkillsByRoleId((prev) => ({ ...prev, [roleId]: uniqueNames }));
+      } catch {
+        // Starter skill chips are optional enhancement; fail silently
+      }
+    })();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [getToken, selectedPublishedRole?.roleId, starterSkillsByRoleId]);
+
+  const availableStarterSkills = useMemo(() => {
+    const roleId = selectedPublishedRole?.roleId;
+    if (!roleId) return [];
+    const list = starterSkillsByRoleId[roleId] || [];
+    const addedSet = new Set(form.strengths.map((item) => item.toLowerCase()));
+    return list.filter((skill) => !addedSet.has(skill.toLowerCase()));
+  }, [form.strengths, selectedPublishedRole?.roleId, starterSkillsByRoleId]);
 
   const displayName = useMemo(
     () => form.preferredName.trim() || user?.firstName || "there",
@@ -209,43 +330,50 @@ export default function OnboardingPage() {
     setForm((previous) => ({ ...previous, [key]: value }));
   }
 
-  function toggleWorkPreference(value) {
-    setForm((previous) => {
-      const selected = previous.workPreferences.includes(value);
-      const next = selected
-        ? previous.workPreferences.filter((item) => item !== value)
-        : [
-            ...previous.workPreferences.filter(
-              (item) =>
-                item !== "Open to anything" && value !== "Open to anything",
-            ),
-            value,
-          ];
-      return { ...previous, workPreferences: next };
-    });
+  function handleRoleTrackSelection(choiceValue) {
+    setSelectedRoleChoice(choiceValue);
+    setError("");
+    if (choiceValue === CUSTOM_ROLE_SENTINEL) {
+      setSelectedIndustryId("");
+      update("targetRole", "");
+      return;
+    }
+
+    const matched = publishedRoles.find((role) => role.roleId === choiceValue);
+    if (matched) {
+      update("targetRole", matched.title);
+      setSelectedIndustryId(resolveIndustryForRole(matched));
+    } else {
+      setSelectedIndustryId("");
+    }
   }
 
-  function addSkill(event) {
-    event?.preventDefault();
-    const value = skillInput.trim().replace(/,$/, "");
-    if (!value) return;
+  function addSkillValue(rawValue) {
+    const value = String(rawValue || "").trim().replace(/,$/, "");
+    if (!value) return false;
     if (value.length > 60) {
-      setError("Each strength must be 60 characters or fewer.");
-      return;
+      setError("Each skill must be 60 characters or fewer.");
+      return false;
     }
     if (
       form.strengths.some((item) => item.toLowerCase() === value.toLowerCase())
     ) {
-      setSkillInput("");
-      return;
+      return true;
     }
     if (form.strengths.length >= 30) {
-      setError("You can add up to 30 strengths.");
-      return;
+      setError("You can add up to 30 skills.");
+      return false;
     }
     update("strengths", [...form.strengths, value]);
-    setSkillInput("");
     setError("");
+    return true;
+  }
+
+  function addSkill(event) {
+    event?.preventDefault();
+    if (addSkillValue(skillInput)) {
+      setSkillInput("");
+    }
   }
 
   function removeSkill(value) {
@@ -269,8 +397,19 @@ export default function OnboardingPage() {
       }
     }
     if (step === 2) {
-      if (!form.mainGoal || !form.targetRole.trim()) {
-        setError("Choose your main goal and enter a target role to continue.");
+      if (!form.mainGoal) {
+        setError("Choose your main career goal to continue.");
+        return false;
+      }
+      if (selectedPublishedRole) {
+        const effectiveIndustry =
+          selectedIndustryId || resolveIndustryForRole(selectedPublishedRole);
+        if (!effectiveIndustry) {
+          setError("Choose the industry for your selected role track.");
+          return false;
+        }
+      } else if (!form.targetRole.trim()) {
+        setError("Select a published role track or enter a custom target role to continue.");
         return false;
       }
     }
@@ -281,6 +420,9 @@ export default function OnboardingPage() {
   function buildPayload(nextStep) {
     return {
       ...form,
+      targetRole: selectedPublishedRole
+        ? selectedPublishedRole.title
+        : form.targetRole.trim(),
       weeklyAvailabilityHours:
         form.weeklyAvailabilityHours === ""
           ? undefined
@@ -330,39 +472,74 @@ export default function OnboardingPage() {
     event.preventDefault();
     setSaving(true);
     setError("");
+    setStatusMessage("Saving your career profile…");
     try {
       const token = await getToken();
       const payload = buildPayload(4);
       await apiRequest("/onboarding", { token, method: "PUT", body: payload });
+
+      // Coherent one-pass activation: if the user selected a published role track,
+      // persist their canonical CareerGoal AND initialize their Role Tree immediately
+      // so they never have to re-enter goals on /career-selection.
+      if (selectedPublishedRole) {
+        const effectiveIndustryId =
+          selectedIndustryId || resolveIndustryForRole(selectedPublishedRole);
+
+        if (effectiveIndustryId) {
+          setStatusMessage(`Activating ${selectedPublishedRole.title} role tree & skill gaps…`);
+          const pathResult = await apiRequest(
+            `/roles/${encodeURIComponent(selectedPublishedRole.roleId)}/path`,
+            { token },
+          );
+
+          if (pathResult?.path?.rolePathVersionId) {
+            await apiRequest("/career-goals/current", {
+              token,
+              method: "PUT",
+              body: {
+                industryId: effectiveIndustryId,
+                roleId: selectedPublishedRole.roleId,
+                rolePathVersionId: pathResult.path.rolePathVersionId,
+                goalType: form.mainGoal,
+                targetTimeline: form.targetTimeline.trim(),
+                workPreferences: form.workPreferences,
+                selectionSource: "onboarding",
+              },
+            });
+
+            await apiRequest("/roadmaps/current", {
+              token,
+              method: "POST",
+            }).catch(() => null);
+          }
+        }
+      }
+
+      await refreshCareerState().catch(() => {});
       navigate("/dashboard", { replace: true });
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setSaving(false);
+      setStatusMessage("");
     }
   }
 
   if (loading) return <PageLoader label="Preparing your career workspace" />;
 
-  const currentStep = STEP_META[step - 1];
-
   return (
     <main className="tb-onboarding-page">
       <aside className="tb-onboarding-aside">
-        <a
-          className="tb-onboarding-brand"
-          href="/"
-          aria-label="TalentBridge home"
-        >
-          <img src="/assets/talentbridge-mark.png" alt="" />
-          <span>TalentBridge</span>
-        </a>
+        <TalentBridgeLogo variant="dark" size="lg" className="w-max" />
         <div className="tb-onboarding-aside-copy">
           <div className="tb-onboard-aside-eyebrow">
-            YOUR NEXT CHAPTER STARTS HERE
+            CAREER OPERATING SYSTEM SETUP
           </div>
-          <h2>Let's build a career that feels like you.</h2>
-          <p>A few thoughtful details. A much more personal path forward.</p>
+          <h2>Set your direction once. Activate your workspace.</h2>
+          <p>
+            Choose your starting point, target role track, and claimed skills to
+            generate your Role Tree, Skill Gaps, and Next Best Action in one pass.
+          </p>
         </div>
         <nav className="tb-onboarding-steps" aria-label="Onboarding progress">
           {STEP_META.map((item, index) => {
@@ -394,11 +571,11 @@ export default function OnboardingPage() {
           })}
         </nav>
         <div className="tb-onboarding-privacy">
-          <span aria-hidden="true">♧</span>
+          <ShieldIcon />
           <strong>Your career. Your data. Your choice.</strong>
           <p>
-            Your profile stays private until you decide to share it. You're
-            always in control.
+            Your profile stays private to your signed-in account. You can update
+            your details or switch tracks anytime.
           </p>
         </div>
       </aside>
@@ -408,16 +585,19 @@ export default function OnboardingPage() {
           <span>
             Step {step} of 4 ·{" "}
             {step === 1
-              ? "About 4 minutes"
+              ? "About 2 minutes"
               : step === 2
-                ? "About 3 minutes"
+                ? "Direction & role track"
                 : step === 3
-                  ? "About 2 minutes"
-                  : "Almost there"}
+                  ? "Claimed skills"
+                  : "Ready to launch"}
           </span>
-          <button type="button" onClick={saveAndExit} disabled={saving}>
-            Save &amp; exit
-          </button>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={saveAndExit} disabled={saving}>
+              Save &amp; exit
+            </button>
+            <ThemeToggle className="h-9 w-9" />
+          </div>
         </div>
         <div
           className="tb-onboarding-progress"
@@ -431,7 +611,7 @@ export default function OnboardingPage() {
             <StepHeading
               eyebrow="YOUR STARTING POINT"
               title={`Let's start with you, ${displayName}`}
-              description="A little context helps us understand where you're starting from. You can update these details anytime."
+              description="A little context helps anchor your Shared Career State. You can update these details anytime."
             />
             <div className="tb-onboard-grid">
               <label
@@ -441,6 +621,7 @@ export default function OnboardingPage() {
                 <span>What should we call you?</span>
                 <input
                   id="onboardPreferredName"
+                  className="bg-[var(--input-bg)] text-[var(--text-primary)]"
                   autoComplete="given-name"
                   maxLength="80"
                   value={form.preferredName}
@@ -459,6 +640,7 @@ export default function OnboardingPage() {
                 </span>
                 <input
                   id="onboardLocation"
+                  className="bg-[var(--input-bg)] text-[var(--text-primary)]"
                   autoComplete="address-level2"
                   maxLength="120"
                   value={form.location}
@@ -513,10 +695,10 @@ export default function OnboardingPage() {
             <StepHeading
               eyebrow="YOUR DIRECTION"
               title={`Where would you like to go, ${displayName}?`}
-              description="We'll use your goals to tailor your roadmap and opportunities. You can always change these later."
+              description="Pick your main career goal and activate a published role track now — no need to enter this twice."
             />
             <div className="tb-onboard-field-label">
-              What's your main goal right now?
+              What&apos;s your main goal right now? *
             </div>
             <div
               className="tb-onboard-goals"
@@ -541,25 +723,90 @@ export default function OnboardingPage() {
                 </button>
               ))}
             </div>
+
             <div className="tb-onboard-grid tb-onboard-direction-fields">
-              <label className="field tb-onboard-field" htmlFor="targetRole">
-                <span>Target role *</span>
-                <input
-                  id="targetRole"
-                  maxLength="120"
-                  value={form.targetRole}
-                  onChange={(event) => update("targetRole", event.target.value)}
-                  placeholder="What role are you aiming for?"
-                  required
-                />
-              </label>
+              <div className="tb-onboard-span space-y-2">
+                <label className="field tb-onboard-field" htmlFor="onboardRoleTrack">
+                  <span>Target role track *</span>
+                  <select
+                    id="onboardRoleTrack"
+                    className="bg-[var(--input-bg)] text-[var(--text-primary)]"
+                    value={selectedRoleChoice}
+                    required
+                    onChange={(event) => handleRoleTrackSelection(event.target.value)}
+                  >
+                    <option value="">Choose a role track</option>
+                    {publishedRoles.map((role) => (
+                      <option key={role.roleId} value={role.roleId}>
+                        {role.title} — {role.industries.map((i) => i.name).join(", ")} (Live track)
+                      </option>
+                    ))}
+                    <option value={CUSTOM_ROLE_SENTINEL}>
+                      Other role (not published yet — enter custom focus)
+                    </option>
+                  </select>
+                </label>
+
+                {selectedPublishedRole ? (
+                  <div className="rounded-lg border border-[var(--color-soft-green)] bg-[var(--bg-active-nav)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+                    <div className="font-semibold text-[var(--color-primary)]">
+                      Live track selected · {selectedPublishedRole.title}
+                    </div>
+                    <p className="mt-0.5 mb-0 text-[var(--text-secondary)]">
+                      {selectedPublishedRole.summary} Completing onboarding will automatically
+                      initialize your Role Tree, Skill Gaps, and first Next Best Action.
+                    </p>
+                  </div>
+                ) : null}
+
+                {selectedPublishedRole && selectedPublishedRole.industries.length > 1 ? (
+                  <label className="field tb-onboard-field" htmlFor="onboardIndustrySelect">
+                    <span>Associated industry *</span>
+                    <select
+                      id="onboardIndustrySelect"
+                      className="bg-[var(--input-bg)] text-[var(--text-primary)]"
+                      value={selectedIndustryId}
+                      required
+                      onChange={(event) => setSelectedIndustryId(event.target.value)}
+                    >
+                      <option value="">Choose an industry</option>
+                      {selectedPublishedRole.industries.map((industry) => (
+                        <option key={industry.industryId} value={industry.industryId}>
+                          {industry.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+
+                {selectedRoleChoice === CUSTOM_ROLE_SENTINEL ? (
+                  <label className="field tb-onboard-field" htmlFor="targetRole">
+                    <span>Custom target role focus *</span>
+                    <input
+                      id="targetRole"
+                      className="bg-[var(--input-bg)] text-[var(--text-primary)]"
+                      maxLength="120"
+                      value={form.targetRole}
+                      onChange={(event) => update("targetRole", event.target.value)}
+                      placeholder="e.g., Data Scientist, Product Manager"
+                      required
+                    />
+                    <small className="text-[var(--text-secondary)]">
+                      Custom roles save to your profile preference. You can activate a published
+                      Role Tree track anytime from Career Selection.
+                    </small>
+                  </label>
+                ) : null}
+              </div>
+
               <label
-                className="field tb-onboard-field"
+                className="field tb-onboard-field tb-onboard-span"
                 htmlFor="targetTimeline"
               >
                 <span>Your timeline</span>
                 <input
                   id="targetTimeline"
+                  className="bg-[var(--input-bg)] text-[var(--text-primary)]"
                   maxLength="80"
                   value={form.targetTimeline}
                   onChange={(event) =>
@@ -569,25 +816,7 @@ export default function OnboardingPage() {
                 />
               </label>
             </div>
-            <div className="tb-onboard-work-preferences">
-              <div className="tb-onboard-field-label">
-                How do you like to work?
-              </div>
-              <div className="tb-onboard-choice-row">
-                {WORK_OPTIONS.map((option) => (
-                  <button
-                    key={option}
-                    className={`tb-onboard-choice ${form.workPreferences.includes(option) ? "selected" : ""}`}
-                    type="button"
-                    aria-pressed={form.workPreferences.includes(option)}
-                    onClick={() => toggleWorkPreference(option)}
-                  >
-                    {form.workPreferences.includes(option) ? "✓ " : ""}
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </div>
+
             <InlineError message={error} />
             <div className="tb-onboarding-actions">
               <button
@@ -602,12 +831,12 @@ export default function OnboardingPage() {
                 type="submit"
                 disabled={saving}
               >
-                {saving ? "Saving…" : "Continue to your strengths"}{" "}
+                {saving ? "Saving…" : "Continue to your skills"}{" "}
                 <span>→</span>
               </button>
             </div>
             <p className="tb-onboarding-bottom-note">
-              Your next step is a little closer than it was a minute ago.
+              You can update your goal or switch published role tracks anytime.
             </p>
           </form>
         )}
@@ -615,25 +844,26 @@ export default function OnboardingPage() {
         {step === 3 && (
           <form className="tb-onboarding-content" onSubmit={continueStep}>
             <StepHeading
-              eyebrow="YOUR STRENGTHS"
-              title={`What strengths do you bring, ${displayName}?`}
-              description="Start with the skills and experience you already have. You can refine and add evidence as your career profile grows."
+              eyebrow="YOUR SKILLS"
+              title={`What skills do you already bring, ${displayName}?`}
+              description="Add skills you claim today so the Skill Gap Engine can distinguish self-reported coverage from verified roadmap proof."
             />
             <FormStep
               number="01"
-              title="Your skills"
-              description="Add skills you feel comfortable claiming today. These are self-reported, not yet verified."
+              title="Your claimed skills"
+              description="Tap quick-add track skills below or type any skill you already know. These stay self-reported until evidenced on your roadmap."
             >
               <div className="tb-onboard-skill-entry">
                 <input
-                  aria-label="Add a skill or strength"
+                  aria-label="Add a skill"
+                  className="bg-[var(--input-bg)] text-[var(--text-primary)]"
                   value={skillInput}
                   maxLength="60"
                   onChange={(event) => setSkillInput(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") addSkill(event);
                   }}
-                  placeholder="Type a skill and press Enter"
+                  placeholder="Type a skill and press Enter (e.g. JavaScript, SQL, React)"
                 />
                 <button
                   type="button"
@@ -643,6 +873,26 @@ export default function OnboardingPage() {
                   Add skill
                 </button>
               </div>
+              {availableStarterSkills.length > 0 ? (
+                <div className="mt-3">
+                  <div className="mb-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                    Quick-add skills from {selectedPublishedRole?.title}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableStarterSkills.map((skill) => (
+                      <button
+                        key={skill}
+                        type="button"
+                        onClick={() => addSkillValue(skill)}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--color-soft-green)] hover:bg-[var(--bg-active-nav)] hover:text-[var(--color-primary)]"
+                      >
+                        <span aria-hidden="true">+</span>
+                        <span>{skill}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               {form.strengths.length > 0 ? (
                 <div
                   className="tb-onboard-skill-list"
@@ -663,125 +913,48 @@ export default function OnboardingPage() {
                 </div>
               ) : (
                 <div className="tb-onboard-skill-empty">
-                  Your added skills will appear here.
+                  Your added skills will appear here. You can also import a resume inside your workspace to extract skills automatically.
                 </div>
               )}
-            </FormStep>
-            <FormStep
-              number="02"
-              title="Your experience and strengths"
-              description="Add context that helps explain where these skills come from. This is optional."
-            >
-              <label
-                className="field tb-onboard-field"
-                htmlFor="strengthsNotes"
-              >
-                <span>
-                  What have you worked on or learned so far?{" "}
-                  <small>(optional)</small>
-                </span>
-                <textarea
-                  id="strengthsNotes"
-                  rows="4"
-                  maxLength="800"
-                  value={form.strengthsNotes}
-                  onChange={(event) =>
-                    update("strengthsNotes", event.target.value)
-                  }
-                  placeholder="Projects, coursework, independent learning, work experience, or other examples…"
-                />
-              </label>
             </FormStep>
             <div className="tb-onboard-resume-note">
               <span aria-hidden="true">▤</span>
               <div>
-                <strong>Your resume</strong>
+                <strong>Have a resume ready? Import it right after launch</strong>
                 <p>
-                  Your resume workspace is part of Phase 4. For now, add the
-                  skills and experience you want TalentBridge to know about. No
-                  document is uploaded or analyzed in this step.
+                  Upload a PDF or DOCX in Resume Studio anytime after setup to
+                  extract skills automatically and keep your claimed coverage up
+                  to date.
                 </p>
               </div>
             </div>
             <FormStep
-              number="03"
-              title="A little more context"
-              description="Optional details help keep future career guidance grounded in your situation."
+              number="02"
+              title="Weekly learning pace"
+              description="Optional — helps frame your target timeline and roadmap cadence. You can add additional context anytime in My Profile."
             >
-              <div className="tb-onboard-grid">
-                <label
-                  className="field tb-onboard-field"
-                  htmlFor="onboardTargetInterest"
-                >
-                  <span>
-                    Other career interests <small>(optional)</small>
-                  </span>
-                  <textarea
-                    id="onboardTargetInterest"
-                    rows="3"
-                    maxLength="300"
-                    value={form.targetInterest}
-                    onChange={(event) =>
-                      update("targetInterest", event.target.value)
-                    }
-                    placeholder="Other areas or types of work you're curious about…"
-                  />
-                </label>
-                <label
-                  className="field tb-onboard-field"
-                  htmlFor="onboardConstraints"
-                >
-                  <span>
-                    Practical constraints <small>(optional)</small>
-                  </span>
-                  <textarea
-                    id="onboardConstraints"
-                    rows="3"
-                    maxLength="1000"
-                    value={form.constraints}
-                    onChange={(event) =>
-                      update("constraints", event.target.value)
-                    }
-                    placeholder="Schedule, location, equipment access, or other practical limits. Avoid sensitive personal or health details."
-                  />
-                </label>
-                <label
-                  className="field tb-onboard-field"
-                  htmlFor="weeklyAvailabilityHours"
-                >
-                  <span>Hours per week for career development</span>
-                  <input
-                    id="weeklyAvailabilityHours"
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    max="168"
-                    step="1"
-                    value={form.weeklyAvailabilityHours}
-                    onChange={(event) =>
-                      update("weeklyAvailabilityHours", event.target.value)
-                    }
-                    placeholder="e.g. 8"
-                  />
-                </label>
-                <label
-                  className="field tb-onboard-field"
-                  htmlFor="careerPreferences"
-                >
-                  <span>
-                    Other preferences <small>(optional)</small>
-                  </span>
-                  <input
-                    id="careerPreferences"
-                    maxLength="500"
-                    value={form.careerPreferences}
-                    onChange={(event) =>
-                      update("careerPreferences", event.target.value)
-                    }
-                    placeholder="Anything else we should consider?"
-                  />
-                </label>
-              </div>
+              <label
+                className="field tb-onboard-field"
+                htmlFor="weeklyAvailabilityHours"
+              >
+                <span>
+                  Hours per week for career development <small>(optional)</small>
+                </span>
+                <input
+                  id="weeklyAvailabilityHours"
+                  className="bg-[var(--input-bg)] text-[var(--text-primary)]"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max="168"
+                  step="1"
+                  value={form.weeklyAvailabilityHours}
+                  onChange={(event) =>
+                    update("weeklyAvailabilityHours", event.target.value)
+                  }
+                  placeholder="e.g. 8"
+                />
+              </label>
             </FormStep>
             <InlineError message={error} />
             <div className="tb-onboarding-actions">
@@ -797,7 +970,7 @@ export default function OnboardingPage() {
                 type="submit"
                 disabled={saving}
               >
-                {saving ? "Saving…" : "Continue to your personal plan"}{" "}
+                {saving ? "Saving…" : "Review & activate workspace"}{" "}
                 <span>→</span>
               </button>
             </div>
@@ -807,63 +980,88 @@ export default function OnboardingPage() {
         {step === 4 && (
           <form className="tb-onboarding-content" onSubmit={completeOnboarding}>
             <StepHeading
-              eyebrow="YOUR PERSONAL PLAN"
-              title={`Your career workspace starts here, ${displayName}.`}
-              description="Review the information you've shared. You can update your profile later, and your career direction can evolve with you."
+              eyebrow="ACTIVATE WORKSPACE"
+              title={`Ready to launch your Career OS, ${displayName}.`}
+              description={
+                selectedPublishedRole
+                  ? `Confirming below saves your profile, activates the ${selectedPublishedRole.title} role tree, and computes your initial skill gaps and Next Best Action.`
+                  : "Confirming below saves your career profile so you can explore the workspace and activate a published role track whenever you are ready."
+              }
             />
             <div className="tb-onboard-plan-card">
-              <div className="tb-onboard-plan-kicker">YOUR STARTING POINT</div>
-              <h2>{displayName}</h2>
-              <p>
-                {formatOption(form.currentStatus, CURRENT_STATUS_OPTIONS)}
-                {form.highestEducation
-                  ? ` · ${formatOption(form.highestEducation, EDUCATION_OPTIONS)}`
-                  : ""}
-                {form.experienceLevel
-                  ? ` · ${formatOption(form.experienceLevel, EXPERIENCE_OPTIONS)}`
-                  : ""}
-              </p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="tb-onboard-plan-kicker">YOUR STARTING POINT</div>
+                  <h2>{displayName}</h2>
+                  <p>
+                    {formatOption(form.currentStatus, CURRENT_STATUS_OPTIONS)}
+                    {form.highestEducation
+                      ? ` · ${formatOption(form.highestEducation, EDUCATION_OPTIONS)}`
+                      : ""}
+                    {form.experienceLevel
+                      ? ` · ${formatOption(form.experienceLevel, EXPERIENCE_OPTIONS)}`
+                      : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="shrink-0 cursor-pointer rounded-md bg-[var(--color-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary-fg)] transition-colors hover:bg-[var(--color-primary-hover)]"
+                  onClick={() => setStep(1)}
+                >
+                  Edit
+                </button>
+              </div>
               <div className="tb-onboard-plan-target">
-                <span>YOUR DIRECTION</span>
-                <strong>{form.targetRole || "No target role added"}</strong>
-                <small>
-                  {MAIN_GOALS.find((goal) => goal.value === form.mainGoal)
-                    ?.title || "No main goal selected"}
-                  {form.targetTimeline ? ` · ${form.targetTimeline}` : ""}
-                </small>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span>
+                      {selectedPublishedRole ? "PUBLISHED ROLE TRACK" : "TARGET FOCUS"}
+                    </span>
+                    <strong>
+                      {selectedPublishedRole
+                        ? selectedPublishedRole.title
+                        : form.targetRole || "No target role added"}
+                    </strong>
+                    <small>
+                      {MAIN_GOALS.find((goal) => goal.value === form.mainGoal)
+                        ?.title || "No main goal selected"}
+                      {form.targetTimeline ? ` · ${form.targetTimeline}` : ""}
+                      {selectedPublishedRole
+                        ? " · Roadmap initializes automatically"
+                        : " · Custom preference"}
+                    </small>
+                  </div>
+                  <button
+                    type="button"
+                    className="shrink-0 cursor-pointer rounded-md bg-[var(--color-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary-fg)] transition-colors hover:bg-[var(--color-primary-hover)]"
+                    onClick={() => setStep(2)}
+                  >
+                    Edit
+                  </button>
+                </div>
               </div>
               <div className="tb-onboard-plan-skills">
-                <span>YOUR STRENGTHS</span>
+                <div className="flex items-center justify-between gap-3 w-full">
+                  <span>
+                    CLAIMED SKILLS
+                    {form.weeklyAvailabilityHours
+                      ? ` · ${form.weeklyAvailabilityHours} HRS/WEEK`
+                      : ""}
+                  </span>
+                  <button
+                    type="button"
+                    className="shrink-0 cursor-pointer rounded-md bg-[var(--color-primary)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary-fg)] transition-colors hover:bg-[var(--color-primary-hover)]"
+                    onClick={() => setStep(3)}
+                  >
+                    Edit
+                  </button>
+                </div>
                 {form.strengths.length ? (
                   form.strengths.map((skill) => <i key={skill}>{skill}</i>)
                 ) : (
-                  <small>No skills added yet</small>
+                  <small>No skills added yet (you can add them or import a resume anytime)</small>
                 )}
               </div>
-            </div>
-            <div className="tb-onboard-review-list">
-              <SummaryRow
-                label="Starting point"
-                value={`${formatOption(form.currentStatus, CURRENT_STATUS_OPTIONS)} · ${formatOption(form.experienceLevel, EXPERIENCE_OPTIONS)}`}
-                onEdit={() => setStep(1)}
-              />
-              <SummaryRow
-                label="Career direction"
-                value={
-                  MAIN_GOALS.find((goal) => goal.value === form.mainGoal)?.title
-                }
-                onEdit={() => setStep(2)}
-              />
-              <SummaryRow
-                label="Work preferences"
-                value={form.workPreferences.join(", ")}
-                onEdit={() => setStep(2)}
-              />
-              <SummaryRow
-                label="Strengths"
-                value={form.strengths.join(", ")}
-                onEdit={() => setStep(3)}
-              />
             </div>
             <label
               className="tb-onboard-consent"
@@ -879,20 +1077,20 @@ export default function OnboardingPage() {
               />
               <span>
                 <strong>
-                  Personalize my career experience <small>(optional)</small>
+                  Personalize my career workspace <small>(optional)</small>
                 </strong>
                 <small>
                   Allow TalentBridge to use the career context I provided to
-                  personalize future recommendations. You can change this choice
-                  later.
+                  tailor roadmap and skill-gap guidance. You can change this
+                  choice anytime in My Profile.
                 </small>
               </span>
             </label>
             <div className="tb-onboard-privacy-note">
-              <span>♧</span>
+              <ShieldIcon className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
               <p>
                 Your information remains private in your personal workspace.
-                Nothing is shared with employers unless you choose to share it.
+                Nothing is shared externally.
               </p>
             </div>
             <InlineError message={error} />
@@ -909,7 +1107,11 @@ export default function OnboardingPage() {
                 type="submit"
                 disabled={saving}
               >
-                {saving ? "Setting up your workspace…" : "Complete onboarding"}{" "}
+                {saving
+                  ? statusMessage || "Setting up your workspace…"
+                  : selectedPublishedRole
+                    ? "Activate workspace & roadmap"
+                    : "Complete onboarding"}{" "}
                 <span>→</span>
               </button>
             </div>

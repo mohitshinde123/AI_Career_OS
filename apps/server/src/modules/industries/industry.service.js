@@ -1,12 +1,14 @@
+import { databaseIsReady } from '../../config/database.js';
 import { Industry } from '../../models/Industry.js';
 import { IndustryTrendSnapshot } from '../../models/IndustryTrendSnapshot.js';
 import { Role } from '../../models/Role.js';
+import { ensureCatalogReady } from '../../scripts/publish-all-industries-catalog.js';
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function publicIndustry(industry, roleCount = 0) {
+export function publicIndustry(industry, roleCount = 0) {
   return {
     industryId: industry.industryId,
     slug: industry.slug,
@@ -15,11 +17,15 @@ function publicIndustry(industry, roleCount = 0) {
     description: industry.description,
     iconKey: industry.iconKey,
     roleCount,
+    publishedRoleCount: roleCount,
     contentVersion: industry.contentVersion,
   };
 }
 
 export async function listPublishedIndustries({ q = '', page = 1, limit = 12 }) {
+  if (databaseIsReady()) {
+    await ensureCatalogReady({ logger: console });
+  }
   const filter = { lifecycle: 'published' };
   if (q) {
     const search = new RegExp(escapeRegex(q), 'i');
@@ -47,6 +53,9 @@ export async function listPublishedIndustries({ q = '', page = 1, limit = 12 }) 
 }
 
 export async function getPublishedIndustry(industryId) {
+  if (databaseIsReady()) {
+    await ensureCatalogReady({ logger: console });
+  }
   const industry = await Industry.findOne({ industryId, lifecycle: 'published' }).lean();
   if (!industry) return null;
   const roleCount = await Role.countDocuments({
@@ -72,6 +81,9 @@ export async function getPublishedIndustry(industryId) {
 
 
 export async function listReviewedIndustryTrends({ industryId, limit = 6 }) {
+  if (databaseIsReady()) {
+    await ensureCatalogReady({ logger: console });
+  }
   const filter = {
     lifecycle: 'published',
     reviewedAt: { $ne: null },

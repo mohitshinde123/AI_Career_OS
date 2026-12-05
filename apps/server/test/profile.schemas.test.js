@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onboardingSchema, profileUpdateSchema, toPublicProfile } from '../src/modules/profiles/profile.schemas.js';
+import {
+  onboardingSchema,
+  profileAvatarSchema,
+  profileUpdateSchema,
+  toPublicProfile,
+} from '../src/modules/profiles/profile.schemas.js';
 
 const validOnboarding = {
   preferredName: 'Sam',
@@ -89,4 +94,29 @@ test('profile draft updates accept onboarding progress and reject invalid streng
   assert.equal(partial.currentStatus, undefined);
   assert.throws(() => profileUpdateSchema.parse({ strengths: [''] }));
   assert.throws(() => profileUpdateSchema.parse({ onboardingStep: 5 }));
+});
+
+test('profileAvatarSchema accepts valid JPEG/PNG/WebP base64 URLs and empty/null removal', () => {
+  const validWebp = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+  const validPng = 'data:image/png;base64,iVBORw0KGgo=';
+  assert.equal(profileAvatarSchema.parse({ avatarUrl: validWebp }).avatarUrl, validWebp);
+  assert.equal(profileAvatarSchema.parse({ avatarUrl: validPng }).avatarUrl, validPng);
+  assert.equal(profileAvatarSchema.parse({ avatarUrl: '' }).avatarUrl, '');
+  assert.equal(profileAvatarSchema.parse({ avatarUrl: null }).avatarUrl, '');
+});
+
+test('profileAvatarSchema rejects SVG, external URLs, oversized payloads, and unknown fields', () => {
+  assert.throws(() => profileAvatarSchema.parse({ avatarUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }));
+  assert.throws(() => profileAvatarSchema.parse({ avatarUrl: 'https://example.com/a.png' }));
+  assert.throws(() => profileAvatarSchema.parse({ avatarUrl: 'javascript:alert(1)' }));
+  assert.throws(() => profileAvatarSchema.parse({ avatarUrl: `data:image/webp;base64,${'A'.repeat(320000)}` }));
+  assert.throws(() => profileAvatarSchema.parse({ avatarUrl: '', extraField: true }));
+});
+
+test('toPublicProfile exposes avatarUrl cleanly and defaults to empty string', () => {
+  assert.equal(toPublicProfile({ preferredName: 'Asha' }).avatarUrl, '');
+  assert.equal(
+    toPublicProfile({ preferredName: 'Asha', avatarUrl: 'data:image/webp;base64,AAAA' }).avatarUrl,
+    'data:image/webp;base64,AAAA',
+  );
 });

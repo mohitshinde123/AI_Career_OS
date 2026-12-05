@@ -91,7 +91,9 @@ export function buildCandidateTree(nodes, edges, progressRows) {
         stageCompleted: progress?.stageCompleted ?? false,
         stageBlockedBy: progress?.stageBlockedBy || [],
 
-        evidenceCount: progress?.evidenceIds?.length || 0,
+        evidenceCount: Math.max(progress?.evidenceIds?.length || 0, progress?.evidenceItemIds?.length || 0),
+        highestEvidenceTier: progress?.highestEvidenceTier || (progress?.state === 'verified' ? 'system_verified' : progress?.state === 'completed' ? 'self_reported' : 'none'),
+        verificationSource: progress?.verificationSource || 'none',
         startedAt: progress?.startedAt || null,
         completedAt: progress?.completedAt || null,
         verifiedAt: progress?.verifiedAt || null,

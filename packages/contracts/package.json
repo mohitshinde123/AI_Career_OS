@@ -1,6 +1,6 @@
 {
   "name": "@talentbridge/contracts",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,5 +8,8 @@
     "./roadmap-stages": "./src/roadmap-stages.js",
     "./resume": "./src/resume.js",
     "./resume-validation": "./src/resume-validation.js"
+  },
+  "dependencies": {
+    "zod": "^4.1.12"
   }
 }

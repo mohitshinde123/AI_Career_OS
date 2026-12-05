@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
 import { Resume } from '../../models/Resume.js';
 import {
   ImportResumeFileFieldsSchema,
@@ -37,7 +38,7 @@ const DATE_MONTHS = Object.freeze({
 });
 
 const YEAR_RANGE_PATTERN =
-  /^((?:19|20)\d{2})\s*(?:-|â€“|â€”|\bto\b)\s*((?:19|20)\d{2})$/i;
+  /^((?:19|20)\d{2})\s*(?:-|\u2013|\u2014|\bto\b)\s*((?:19|20)\d{2})$/i;
 
 const PRESENT_DATE_PATTERN = /^(?:present|current|now)$/i;
 
@@ -369,7 +370,7 @@ function addActionableWarning(warnings, message) {
 function cleanLine(value) {
   return String(value || '')
     .replace(/\u0000/g, '')
-    .replace(/^[\sâ€¢â—â–ªâ—¦*Ö¾\-â€“â€”]+/, '')
+    .replace(/^[\s\u2022\u25cf\u25aa\u25e6*\u2010-\u2015-]+/, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -400,7 +401,7 @@ function parseSectionHeading(line) {
     }
   }
 
-  const withoutTrailingPunctuation = candidate.replace(/[:ï¼š]+$/, '').trim();
+  const withoutTrailingPunctuation = candidate.replace(/[:\uff1a]+$/, '').trim();
   const section = SECTION_ALIASES.get(
     normalizedHeading(withoutTrailingPunctuation),
   );
@@ -459,7 +460,7 @@ function findLabeledValue(text, labels) {
   );
 
   const pattern = new RegExp(
-    `(?:^|\\n)\\s*(?:${escapedLabels.join('|')})\\s*[:ï¼š-]\\s*([^\\n]+)`,
+    `(?:^|\\n)\\s*(?:${escapedLabels.join('|')})\\s*[:\\uff1a-]\\s*([^\\n]+)`,
     'i',
   );
 
@@ -591,7 +592,7 @@ function findFullName(headerLines, wholeText) {
     if (
       words.length >= 2
       && words.length <= 5
-      && words.every((word) => /^[\p{L}][\p{L}'â€™.-]*$/u.test(word))
+      && words.every((word) => /^[\p{L}][\p{L}'\u2019.-]*$/u.test(word))
     ) {
       return line.slice(0, 100);
     }
@@ -695,7 +696,7 @@ const DATE_TOKEN =
   '(?:\\d{4}-(?:0[1-9]|1[0-2])|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{4}|(?:0?[1-9]|1[0-2])\\s*[/.-]\\s*\\d{4}|(?:19|20)\\d{2})';
 
 const DATE_RANGE_PATTERN = new RegExp(
-  `(${DATE_TOKEN})\\s*(?:â€“|â€”|\\bto\\b|-)\\s*(present|current|now|${DATE_TOKEN})`,
+  `(${DATE_TOKEN})\\s*(?:\\u2013|\\u2014|\\bto\\b|-)\\s*(present|current|now|${DATE_TOKEN})`,
   'i',
 );
 
@@ -838,7 +839,7 @@ function extractEducationDateInfo(value) {
 
   // Also recognize compact ranges such as 2024-2026.
   const compactRange = raw.match(
-    /\b((?:19|20)\d{2})\s*(?:-|â€“|â€”|\bto\b)\s*((?:19|20)\d{2})\b/i,
+    /\b((?:19|20)\d{2})\s*(?:-|\u2013|\u2014|\bto\b)\s*((?:19|20)\d{2})\b/i,
   );
 
   if (compactRange) {
@@ -868,7 +869,7 @@ function extractEducationDateInfo(value) {
     const last = years[years.length - 1];
 
     const rangePattern = new RegExp(
-      `${first}\\s*(?:-|â€“|â€”|\\bto\\b)\\s*${last}`,
+      `${first}\\s*(?:-|\\u2013|\\u2014|\\bto\\b)\\s*${last}`,
       'i',
     );
 
@@ -903,12 +904,12 @@ function stripDateText(value, matchedText) {
     String(value || '')
       .replace(matchedText, ' ')
       .replace(/[()[\]{}]/g, ' ')
-      .replace(/\s*[|â€“â€”-]\s*$/, ' '),
+      .replace(/\s*[|\u2013\u2014-]\s*$/, ' '),
   );
 }
 
 function isBulletLine(line) {
-  return /^\s*(?:[â€¢â—â–ªâ—¦*â€“â€”-]|\d+[.)])\s+/.test(
+  return /^\s*(?:[\u2022\u25cf\u25aa\u25e6*\u2013\u2014-]|\d+[.)])\s+/.test(
     String(line || ''),
   );
 }
@@ -916,7 +917,7 @@ function isBulletLine(line) {
 function bulletText(line) {
   return cleanLine(
     String(line || '').replace(
-      /^\s*(?:[â€¢â—â–ªâ—¦*â€“â€”-]|\d+[.)])\s+/,
+      /^\s*(?:[\u2022\u25cf\u25aa\u25e6*\u2013\u2014-]|\d+[.)])\s+/,
       '',
     ),
   );
@@ -987,7 +988,7 @@ function splitHeaderParts(value) {
   if (!line) return [];
 
   return line
-    .split(/\s+(?:\||â€¢|Â·|â€”|â€“)\s+|\s+@\s+/)
+    .split(/\s+(?:\||\u2022|\u00b7|\u2014|\u2013)\s+|\s+@\s+/)
     .map(cleanLine)
     .filter(Boolean);
 }
@@ -1210,7 +1211,7 @@ function parseEducationBlock(lines) {
     startDate: dates.startDate,
     endDate: dates.endDate,
     grade: cleanLine(grade)
-      .replace(/^(?:grade|cgpa|gpa|percentage|score)\s*[:ï¼š-]\s*/i, '')
+      .replace(/^(?:grade|cgpa|gpa|percentage|score)\s*[:\uff1a-]\s*/i, '')
       .slice(0, 80),
     details,
   };
@@ -1413,7 +1414,7 @@ function parseSkillLines(lines) {
     const listText = colon ? colon[2] : line;
 
     const items = listText
-      .split(/[,;|â€¢Â·]+/)
+      .split(/[,;|\u2022\u00b7]+/)
       .map(cleanLine)
       .filter(Boolean);
 
@@ -1538,7 +1539,7 @@ function parseProjectBlock(lines, warnings = []) {
 
   const technologies = technologiesText
     ? technologiesText
-      .split(/[,;|â€¢Â·]+/)
+      .split(/[,;|\u2022\u00b7]+/)
       .map(cleanLine)
       .filter(Boolean)
       .slice(0, 30)
@@ -2680,6 +2681,13 @@ export async function importResumeFile(
   input,
 ) {
   const isNewVirtualDraft = resumeId === 'new';
+  if (!isNewVirtualDraft && !mongoose.isValidObjectId(resumeId)) {
+    throw new ResumeAIError(
+      'The resume could not be found.',
+      404,
+      'RESUME_NOT_FOUND',
+    );
+  }
   const resume = isNewVirtualDraft
     ? {
         _id: null,

@@ -1,7 +1,111 @@
 /* =========================================================
    TalentBridge — Career Roadmap Journey View
-   File: RoadmapJourney.css
+   File: RoadmapJourney.css (Nature Theme Light + Dark Mode)
    ========================================================= */
+
+.tb-roadmap-eyebrow {
+  display: inline-block;
+  color: var(--color-primary);
+  font: 700 10px/1.4 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.tb-roadmap-progress-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tb-roadmap-progress-summary strong {
+  color: var(--text-primary);
+  font-weight: 800;
+}
+
+.tb-roadmap-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 15px;
+  background: var(--bg-surface);
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.tb-roadmap-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--color-soft-green) 60%, var(--border-color));
+  border-radius: 12px;
+  background: var(--bg-active-nav);
+  color: var(--color-primary);
+  font-size: 20px;
+}
+
+.tb-roadmap-empty-state h2 {
+  margin: 4px 0 0;
+  color: var(--text-primary);
+  font: 800 19px/1.3 var(--font-sans);
+  letter-spacing: -.025em;
+}
+
+.tb-roadmap-empty-state p {
+  max-width: 520px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.tb-roadmap-state-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tb-roadmap-state-pill.tb-roadmap-state-locked {
+  border-color: var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.tb-roadmap-state-pill.tb-roadmap-state-unlocked {
+  border-color: color-mix(in srgb, var(--color-soft-green) 70%, var(--border-color));
+  background: var(--bg-active-nav);
+  color: var(--color-primary);
+}
+
+.tb-roadmap-state-pill.tb-roadmap-state-in_progress {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--border-color));
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--bg-surface));
+  color: var(--warning);
+}
+
+.tb-roadmap-state-pill.tb-roadmap-state-completed,
+.tb-roadmap-state-pill.tb-roadmap-state-verified {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border-color));
+  background: var(--bg-active-nav);
+  color: var(--success);
+}
 
 .tb-roadmap-view-switch {
   display: flex;
@@ -13,8 +117,8 @@
 
 .tb-roadmap-view-switch h2 {
   margin: 5px 0 0;
-  color: #302b49;
-  font: 800 19px/1.3 Manrope, sans-serif;
+  color: var(--text-primary);
+  font: 800 19px/1.3 var(--font-sans);
   letter-spacing: -.025em;
 }
 
@@ -22,27 +126,46 @@
   display: inline-flex;
   gap: 4px;
   padding: 4px;
-  border: 1px solid #e8e3f1;
+  border: 1px solid var(--border-color);
   border-radius: 11px;
-  background: #f7f5fb;
+  background: var(--bg-elevated);
 }
 
 .tb-roadmap-view-toggle button {
   min-height: 37px;
   padding: 0 15px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
-  color: #716b83;
+  color: var(--text-secondary);
   background: transparent;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+
+.tb-roadmap-view-toggle button:hover:not(.is-active) {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--bg-surface) 60%, transparent);
+}
+
+.tb-roadmap-view-toggle button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .tb-roadmap-view-toggle button.is-active {
-  color: #49358f;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(45, 32, 86, .09);
+  border-color: var(--border-color);
+  color: var(--color-primary);
+  background: var(--bg-surface);
+  box-shadow: 0 2px 8px rgba(41, 37, 31, 0.06);
+}
+
+[data-theme="dark"] .tb-roadmap-view-toggle button.is-active,
+.dark .tb-roadmap-view-toggle button.is-active {
+  border-color: color-mix(in srgb, var(--color-soft-green) 45%, var(--border-color));
+  background: var(--bg-active-nav);
+  box-shadow: 0 2px 10px rgba(10, 14, 11, 0.35);
 }
 
 .tb-journey-layout {
@@ -63,19 +186,28 @@
 .tb-journey-section,
 .tb-journey-job-readiness {
   min-width: 0;
-  padding: 21px;
-  border: 1px solid #e9e5f2;
+  padding: 16px 18px;
+  border: 1px solid var(--border-color);
   border-radius: 15px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(47, 28, 97, .035);
+  background: var(--bg-surface);
+  box-shadow: 0 10px 30px rgba(41, 37, 31, 0.04);
+}
+
+[data-theme="dark"] .tb-journey-career-direction,
+[data-theme="dark"] .tb-journey-section,
+[data-theme="dark"] .tb-journey-job-readiness,
+.dark .tb-journey-career-direction,
+.dark .tb-journey-section,
+.dark .tb-journey-job-readiness {
+  box-shadow: 0 12px 32px rgba(10, 14, 11, 0.32);
 }
 
 .tb-journey-career-direction h2,
 .tb-journey-section-heading h2,
 .tb-journey-job-readiness h2 {
   margin: 5px 0 6px;
-  color: #302b49;
-  font: 800 19px/1.3 Manrope, sans-serif;
+  color: var(--text-primary);
+  font: 800 19px/1.3 var(--font-sans);
   letter-spacing: -.025em;
 }
 
@@ -83,7 +215,7 @@
 .tb-journey-section-heading p,
 .tb-journey-job-readiness .tb-journey-section-heading p {
   margin: 0;
-  color: #77748a;
+  color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -97,14 +229,14 @@
 
 .tb-journey-fit-columns > div {
   padding: 15px;
-  border: 1px solid #efecf5;
+  border: 1px solid var(--border-color);
   border-radius: 11px;
-  background: #fcfbfe;
+  background: var(--bg-elevated);
 }
 
 .tb-journey-fit-columns h3 {
   margin: 0 0 9px;
-  color: #40395a;
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 800;
 }
@@ -114,7 +246,7 @@
   gap: 7px;
   margin: 0;
   padding-left: 17px;
-  color: #77748a;
+  color: var(--text-secondary);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -122,8 +254,8 @@
 .tb-journey-scope-note {
   margin: 14px 0 0;
   padding-top: 12px;
-  border-top: 1px solid #efecf5;
-  color: #817b91;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-muted);
   font-size: 10px;
   line-height: 1.6;
 }
@@ -143,7 +275,7 @@
 .tb-journey-stage-total,
 .tb-journey-job-count {
   flex: 0 0 auto;
-  color: #4e3d91;
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 800;
 }
@@ -158,10 +290,15 @@
   display: grid;
   gap: 15px;
   min-width: 0;
-  padding: 18px;
-  border: 1px solid #e9e5f2;
+  padding: 16px;
+  border: 1px solid var(--border-color);
   border-radius: 13px;
-  background: #fff;
+  background: var(--bg-surface);
+  transition: border-color .15s ease;
+}
+
+.tb-journey-stage-card:hover {
+  border-color: color-mix(in srgb, var(--color-soft-green) 60%, var(--border-color));
 }
 
 .tb-journey-stage-heading {
@@ -176,9 +313,10 @@
   width: 37px;
   height: 37px;
   place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-soft-green) 55%, var(--border-color));
   border-radius: 11px;
-  color: #6049ae;
-  background: #f0ecfb;
+  color: var(--color-primary);
+  background: var(--bg-active-nav);
   font-size: 12px;
   font-weight: 900;
 }
@@ -190,13 +328,13 @@
 
 .tb-journey-stage-title h3 {
   margin: 4px 0;
-  color: #332e4b;
-  font: 800 15px/1.35 Manrope, sans-serif;
+  color: var(--text-primary);
+  font: 800 15px/1.35 var(--font-sans);
 }
 
 .tb-journey-stage-title p {
   margin: 0;
-  color: #817c90;
+  color: var(--text-secondary);
   font-size: 11px;
   line-height: 1.55;
 }
@@ -204,10 +342,10 @@
 .tb-journey-stage-fraction {
   flex: 0 0 auto;
   padding: 5px 8px;
-  border: 1px solid #eeeaf5;
+  border: 1px solid var(--border-color);
   border-radius: 20px;
-  color: #625b78;
-  background: #faf9fc;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
   font-size: 10px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -221,12 +359,12 @@
 .tb-journey-stage-progress-label {
   display: flex;
   justify-content: space-between;
-  color: #777186;
+  color: var(--text-secondary);
   font-size: 10px;
 }
 
 .tb-journey-stage-progress-label strong {
-  color: #4e3d91;
+  color: var(--color-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -235,14 +373,14 @@
   width: 100%;
   height: 7px;
   border-radius: 20px;
-  background: #efedf4;
+  background: var(--bg-elevated);
 }
 
 .tb-journey-progress-track > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #8067ce;
+  background: var(--color-primary);
   transition: width .25s ease;
 }
 
@@ -251,8 +389,8 @@
   grid-template-columns: 1.4fr .8fr .7fr;
   gap: 9px;
   padding: 12px 0;
-  border-top: 1px solid #f0edf5;
-  border-bottom: 1px solid #f0edf5;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .tb-journey-stage-stats > div {
@@ -263,13 +401,13 @@
 }
 
 .tb-journey-stage-stats span {
-  color: #898398;
+  color: var(--text-secondary);
   font-size: 9px;
   font-weight: 700;
 }
 
 .tb-journey-stage-stats strong {
-  color: #413a58;
+  color: var(--text-primary);
   font-size: 11px;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -282,7 +420,7 @@
 
 .tb-journey-activities h4 {
   margin: 0;
-  color: #5d5671;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 800;
 }
@@ -299,18 +437,23 @@
   width: 100%;
   min-width: 0;
   padding: 10px;
-  border: 1px solid #efecf5;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
   color: inherit;
-  background: #fff;
+  background: var(--bg-surface);
   text-align: left;
   cursor: pointer;
-  transition: border-color .15s ease, background .15s ease;
+  transition: border-color .15s ease, background-color .15s ease;
 }
 
 .tb-journey-activity:hover {
-  border-color: #cfc4ed;
-  background: #fcfbff;
+  border-color: var(--color-soft-green);
+  background: var(--bg-elevated);
+}
+
+.tb-journey-activity:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .tb-journey-activity-copy {
@@ -321,13 +464,13 @@
 }
 
 .tb-journey-activity-copy strong {
-  color: #39344e;
+  color: var(--text-primary);
   font-size: 11px;
   line-height: 1.4;
 }
 
 .tb-journey-activity-copy small {
-  color: #8a8499;
+  color: var(--text-secondary);
   font-size: 9px;
   line-height: 1.4;
 }
@@ -337,50 +480,57 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #b8b4c5;
+  background: var(--text-muted);
 }
 
 .tb-journey-activity-indicator.state-locked {
-  background: #b8b4c5;
+  background: var(--text-muted);
 }
 
 .tb-journey-activity-indicator.state-unlocked {
-  background: #8c75dc;
+  background: var(--color-primary);
 }
 
 .tb-journey-activity-indicator.state-in_progress {
-  background: #e5b65c;
+  background: var(--color-accent);
 }
 
 .tb-journey-activity-indicator.state-completed {
-  background: #60b58e;
+  background: var(--success);
 }
 
 .tb-journey-activity-indicator.state-verified {
-  background: #29986a;
+  background: var(--success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 25%, transparent);
 }
 
 .tb-journey-activity-arrow {
-  color: #9189a4;
+  color: var(--text-muted);
   font-size: 19px;
+  transition: color .15s ease;
+}
+
+.tb-journey-activity:hover .tb-journey-activity-arrow {
+  color: var(--color-primary);
 }
 
 .tb-journey-stage-outcome {
   padding: 12px 14px;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
-  background: #f7f5fc;
+  background: var(--bg-elevated);
 }
 
 .tb-journey-stage-outcome > span {
-  color: #7462ad;
+  color: var(--color-primary);
   font-size: 9px;
-  font-weight: 900;
-  letter-spacing: .07em;
+  font-weight: 800;
+  letter-spacing: .06em;
 }
 
 .tb-journey-stage-outcome p {
   margin: 5px 0 0;
-  color: #59536d;
+  color: var(--text-secondary);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -406,21 +556,26 @@
   gap: 9px;
   min-width: 0;
   padding: 15px;
-  border: 1px solid #eae6f2;
+  border: 1px solid var(--border-color);
   border-radius: 11px;
-  background: #fff;
+  background: var(--bg-surface);
+  transition: border-color .15s ease;
+}
+
+.tb-journey-milestone-card:hover {
+  border-color: var(--color-soft-green);
 }
 
 .tb-journey-milestone-card h3 {
   margin: 0;
-  color: #39334f;
-  font: 800 13px/1.4 Manrope, sans-serif;
+  color: var(--text-primary);
+  font: 700 13px/1.4 var(--font-sans);
 }
 
 .tb-journey-milestone-card > p {
   margin: 0;
-  color: #817b90;
-  font-size: 10px;
+  color: var(--text-secondary);
+  font-size: 11px;
   line-height: 1.6;
 }
 
@@ -433,13 +588,25 @@
 }
 
 .tb-journey-milestone-footer button {
-  padding: 5px 0;
+  padding: 5px 8px;
   border: 0;
-  color: #654bb6;
+  border-radius: 6px;
+  color: var(--color-primary);
   background: transparent;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
+  transition: color .15s ease, background-color .15s ease;
+}
+
+.tb-journey-milestone-footer button:hover {
+  color: var(--color-primary-hover);
+  background: var(--bg-active-nav);
+}
+
+.tb-journey-milestone-footer button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .tb-journey-job-readiness {
@@ -461,8 +628,9 @@
   align-items: center;
   gap: 10px;
   padding: 10px;
-  border: 1px solid #efecf5;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
+  background: var(--bg-elevated);
 }
 
 .tb-journey-job-node > div {
@@ -471,25 +639,25 @@
 }
 
 .tb-journey-job-node strong {
-  color: #413a58;
+  color: var(--text-primary);
   font-size: 11px;
 }
 
 .tb-journey-job-node small {
-  color: #898398;
+  color: var(--text-secondary);
   font-size: 9px;
 }
 
 .tb-journey-disclaimer {
   margin: 0;
-  color: #8a8497;
+  color: var(--text-muted);
   font-size: 10px;
   line-height: 1.6;
 }
 
 .tb-journey-empty-stage {
   margin: 0;
-  color: #898398;
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
@@ -497,10 +665,16 @@
   border-style: dashed;
 }
 
-/* Keep Graph View visible on narrow screens.
-   The existing global.css hides this canvas below 800px. */
-.tb-roadmap-page .tb-roadmap-graph-section .tb-roadmap-graph-canvas {
-  display: block;
+/* Dependency Map is desktop/tablet only and lazy-loaded via DependencyMapCanvas.jsx.
+   Respect prefers-reduced-motion across roadmap overview panels. */
+@media (prefers-reduced-motion: reduce) {
+  .tb-journey-progress-track > span,
+  .tb-journey-activity,
+  .tb-journey-stage-card,
+  .tb-journey-milestone-card,
+  .tb-roadmap-view-toggle button {
+    transition: none;
+  }
 }
 
 @media (max-width: 1120px) {
@@ -516,10 +690,6 @@
 
   .tb-journey-details-column .tb-roadmap-details {
     position: static;
-  }
-
-  .tb-roadmap-page .tb-roadmap-graph-section .tb-roadmap-graph-canvas {
-    height: 520px;
   }
 }
 
@@ -562,11 +732,6 @@
   .tb-journey-section-heading {
     align-items: flex-start;
   }
-
-  .tb-roadmap-page .tb-roadmap-graph-section .tb-roadmap-graph-canvas {
-    height: 440px;
-    min-height: 360px;
-  }
 }
 
 .tb-journey-stage-status-counts {
@@ -582,22 +747,31 @@
   gap: 6px;
   min-width: 0;
   padding: 9px 10px;
-  border: 1px solid #eeeaf5;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
-  background: #faf9fc;
+  background: var(--bg-elevated);
 }
 
 .tb-journey-status-item span {
   font-size: 10px;
   font-weight: 700;
-  color: #777186;
+  color: var(--text-secondary);
 }
 
 .tb-journey-status-item strong {
   font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #413a58;
+  color: var(--text-primary);
+}
+
+.tb-journey-status-item.in-progress strong {
+  color: var(--warning);
+}
+
+.tb-journey-status-item.completed strong,
+.tb-journey-status-item.verified strong {
+  color: var(--success);
 }
 
 @media (max-width: 480px) {
@@ -605,13 +779,14 @@
     grid-template-columns: 1fr;
   }
 }
+
 .tb-journey-stage-lock-note {
   margin-top: 7px !important;
   padding: 7px 9px;
-  border-left: 3px solid #a99bcf;
+  border-left: 3px solid var(--color-secondary);
   border-radius: 5px;
-  color: #62577e !important;
-  background: #f7f5fb;
+  color: var(--text-secondary) !important;
+  background: var(--bg-elevated);
   font-weight: 600;
 }
 

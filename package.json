@@ -1,8 +1,8 @@
 {
-  "name": "talentbridge-phase1",
-  "version": "0.1.0",
+  "name": "talentbridge",
+  "version": "1.0.0",
   "private": true,
-  "description": "TalentBridge Phase 1: public landing, Clerk authentication, onboarding, profile, and dashboard foundation.",
+  "description": "TalentBridge: public landing, Clerk authentication, onboarding, profile, and dashboard foundation.",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"
@@ -16,11 +16,20 @@
     "dev": "concurrently -k -n API,WEB -c blue,magenta \"npm run dev --workspace apps/server\" \"npm run dev --workspace apps/client\"",
     "start": "npm run start --workspace apps/server",
     "build": "npm run build --workspace apps/client",
-    "test": "npm run test --workspace apps/server",
+    "lint": "npm run check:server",
+    "test": "node apps/server/scripts/run-hermetic-tests.mjs --all",
     "check:server": "npm run check --workspace apps/server",
     "check": "npm run check:server && npm run build"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "@tailwindcss/vite": "^4.3.5",
+    "concurrently": "^9.2.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "lucide-react": "^1.86.0",
+    "motion": "^14.14.0",
+    "sonner": "^2.0.8",
+    "vaul": "^1.1.2"
   }
 }

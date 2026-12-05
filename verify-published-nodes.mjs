@@ -1,5 +1,4 @@
-﻿
-import mongoose from "mongoose";
+﻿import mongoose from "mongoose";
 import { env } from "./apps/server/src/config/env.js";
 import { RolePathVersion } from "./apps/server/src/models/RolePathVersion.js";
 import { RoleRoadmapDefinition } from "./apps/server/src/models/RoleRoadmapDefinition.js";

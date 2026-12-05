@@ -1,7 +1,9 @@
 import {
   FULL_STACK_GLOBAL_V1_STAGE_IDS,
   FULL_STACK_GLOBAL_V1_STAGE_NODE_IDS,
+  FULL_STACK_GLOBAL_V1_STAGES,
 } from "@talentbridge/contracts/roadmap-stages";
+import { topologicalOrder } from "./roadmap-graph-validator.js";
 
 export class RoadmapStageMappingError extends Error {
   constructor(errors) {
@@ -12,9 +14,106 @@ export class RoadmapStageMappingError extends Error {
   }
 }
 
+export function buildDynamicStagesForRole(nodes = [], edges = []) {
+  if (!nodes.length) return [];
+
+  const ordered = topologicalOrder(nodes, edges) || nodes.map((n) => n.nodeId);
+  const nodeById = new Map(nodes.map((node) => [node.nodeId, node]));
+
+  const readinessIds = [];
+  const projectIds = [];
+  const learningIds = [];
+
+  for (const nodeId of ordered) {
+    const node = nodeById.get(nodeId);
+    if (!node) continue;
+    if (["interview_readiness", "job_readiness"].includes(node.nodeType)) {
+      readinessIds.push(nodeId);
+    } else if (["project", "assessment"].includes(node.nodeType)) {
+      projectIds.push(nodeId);
+    } else {
+      learningIds.push(nodeId);
+    }
+  }
+
+  const stages = [];
+  if (learningIds.length) {
+    const splitPoint = learningIds.length >= 6 ? Math.ceil(learningIds.length / 2) : learningIds.length;
+    const foundations = learningIds.slice(0, splitPoint);
+    const core = learningIds.slice(splitPoint);
+
+    stages.push({
+      stageId: "core-foundations",
+      title: "Core Foundations",
+      description: "Build the foundational concepts and core technical skills required for this role.",
+      outcome: "Establish dependable fluency across the role's primary building blocks.",
+      nodeIds: foundations,
+    });
+
+    if (core.length) {
+      stages.push({
+        stageId: "applied-competencies",
+        title: "Applied Competencies",
+        description: "Deepen specialization skills and connect core tools into production workflows.",
+        outcome: "Apply core skills together across realistic engineering scenarios.",
+        nodeIds: core,
+      });
+    }
+  }
+
+  if (projectIds.length) {
+    stages.push({
+      stageId: "projects-and-validation",
+      title: "Projects & Validation",
+      description: "Demonstrate role readiness through practical projects and milestone assessments.",
+      outcome: "Produce concrete proof of skill through completed projects and reviews.",
+      nodeIds: projectIds,
+    });
+  }
+
+  if (readinessIds.length) {
+    stages.push({
+      stageId: "career-readiness",
+      title: "Career & Interview Readiness",
+      description: "Prepare to articulate your technical work and transition into role opportunities.",
+      outcome: "Present verified work clearly in technical interviews and hiring loops.",
+      nodeIds: readinessIds,
+    });
+  }
+
+  return stages;
+}
+
+export function resolveStagesForDefinition(roadmap, definition, nodes = [], edges = []) {
+  if (Array.isArray(definition?.stageDefinitions) && definition.stageDefinitions.length > 0) {
+    return definition.stageDefinitions.map((stage, index) => ({
+      stageId: stage.stageId || `stage-${index + 1}`,
+      title: stage.title || `Stage ${index + 1}`,
+      description: stage.description || "",
+      outcome: stage.outcome || "",
+      nodeIds: Array.isArray(stage.nodeIds) ? stage.nodeIds : [],
+    }));
+  }
+
+  if (
+    roadmap?.roleId === "full-stack-developer" &&
+    roadmap?.graphVersion === 1 &&
+    definition?.geographyScope === "global" &&
+    definition?.geographyCode == null
+  ) {
+    return FULL_STACK_GLOBAL_V1_STAGES.map((stage) => ({
+      ...stage,
+      nodeIds: [...stage.nodeIds],
+    }));
+  }
+
+  return buildDynamicStagesForRole(nodes, edges);
+}
+
 export function validateRoadmapStageMapping(
   nodes,
   stageNodeIds = FULL_STACK_GLOBAL_V1_STAGE_NODE_IDS,
+  stageIds = null,
 ) {
   const errors = [];
   const graphIds = nodes.map((node) => node.nodeId);
@@ -39,8 +138,18 @@ export function validateRoadmapStageMapping(
     errors.push("The published graph contains duplicate node IDs.");
   }
 
-  if (stageNodeIds.length !== FULL_STACK_GLOBAL_V1_STAGE_IDS.length) {
-    errors.push("The configured stage count does not match the approved seven-stage path.");
+  const expectedStageIds = stageIds || (
+    stageNodeIds === FULL_STACK_GLOBAL_V1_STAGE_NODE_IDS
+      ? FULL_STACK_GLOBAL_V1_STAGE_IDS
+      : null
+  );
+
+  if (expectedStageIds && stageNodeIds.length !== expectedStageIds.length) {
+    errors.push("The configured stage count does not match the approved stage path.");
+  }
+
+  if (!stageNodeIds.length) {
+    errors.push("At least one roadmap stage must be configured.");
   }
 
   return { valid: errors.length === 0, errors };
@@ -52,8 +161,14 @@ export function deriveStageProgression(
   nodes,
   progressRows,
   stageNodeIds = FULL_STACK_GLOBAL_V1_STAGE_NODE_IDS,
+  stageIds = FULL_STACK_GLOBAL_V1_STAGE_IDS,
 ) {
-  const validation = validateRoadmapStageMapping(nodes, stageNodeIds);
+  const effectiveStageIds =
+    Array.isArray(stageIds) && stageIds.length === stageNodeIds.length
+      ? stageIds
+      : stageNodeIds.map((_, index) => `stage-${index + 1}`);
+
+  const validation = validateRoadmapStageMapping(nodes, stageNodeIds, effectiveStageIds);
   if (!validation.valid) throw new RoadmapStageMappingError(validation.errors);
 
   const progressByNode = new Map(progressRows.map((row) => [row.nodeId, row]));
@@ -86,7 +201,7 @@ export function deriveStageProgression(
         );
 
     return {
-      stageId: FULL_STACK_GLOBAL_V1_STAGE_IDS[stageIndex],
+      stageId: effectiveStageIds[stageIndex],
       stageIndex,
       stageNumber: stageIndex + 1,
       stageUnlocked,
@@ -109,3 +224,4 @@ export function deriveStageProgression(
 
   return { stageDetails, stateByNode };
 }
+

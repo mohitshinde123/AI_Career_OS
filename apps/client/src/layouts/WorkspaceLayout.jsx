@@ -1,189 +1,377 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { UserButton, useUser } from '@clerk/react';
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  BarChart3,
+  Briefcase,
+  Building2,
+  ClipboardCheck,
+  Compass,
+  FileBadge2,
+  FileText,
+  GitBranch,
+  GraduationCap,
+  LayoutDashboard,
+  MessageSquareText,
+  Search,
+  ShieldCheck,
+  ShieldUser,
+  Sparkles,
+  Target,
+  User,
+  X,
+} from 'lucide-react';
+import { WorkspaceShellSkeleton } from '../components/Skeletons.jsx';
+import { useCareerState } from '../lib/career-state.jsx';
+import { AnimatePresence, OVERLAY_FADE_TRANSITION, SPRING_SNAPPY, STEP_TRANSITION, m } from '../lib/motion.js';
+import { getAvailableWorkspaces } from '../features/expansion/expansion-helpers.js';
+import Sidebar from './Sidebar.jsx';
+import TopBar from './TopBar.jsx';
+import {
+  WORKSPACE_FOCUS_MODE_EVENT,
+  WORKSPACE_NAV_GROUPS,
+  normalizePortalWorkspaces,
+} from './navigation-config.js';
 
-function MobileNavigationIcon({ name }) {
-  const common = {
-    className: 'figma-mobile-nav-icon',
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.6,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-    'aria-hidden': true,
-  };
+const COMMAND_ICONS = {
+  dashboard: LayoutDashboard,
+  roadmap: GitBranch,
+  skillGap: Target,
+  evidence: ShieldCheck,
+  assessments: ClipboardCheck,
+  interviews: MessageSquareText,
+  coach: Sparkles,
+  resumes: FileText,
+  roles: Compass,
+  jobs: Briefcase,
+  companies: Building2,
+  outcomes: BarChart3,
+  dossier: FileBadge2,
+  profile: User,
+  employer: Building2,
+  campus: GraduationCap,
+  admin: ShieldUser,
+};
 
-  switch (name) {
-    case 'home':
-      return <svg {...common}><rect x="3.5" y="3.5" width="7" height="7" rx="1" /><rect x="13.5" y="3.5" width="7" height="7" rx="1" /><rect x="3.5" y="13.5" width="7" height="7" rx="1" /><rect x="13.5" y="13.5" width="7" height="7" rx="1" /></svg>;
-    case 'jobs':
-      return <svg {...common}><rect x="3" y="7.5" width="18" height="13" rx="2" /><path d="M8.5 7.5V5.8A1.8 1.8 0 0 1 10.3 4h3.4a1.8 1.8 0 0 1 1.8 1.8v1.7M3 12.5h18M10 12.5v2h4v-2" /></svg>;
-    case 'resume':
-      return <svg {...common}><path d="M6 3.5h8l4 4v13H6z" /><path d="M14 3.5v4h4M9 12h6M9 15.5h6" /></svg>;
-    case 'guide':
-      return <svg {...common}><path d="m12 2.8 1.8 6.1 6.1 1.8-6.1 1.8-1.8 6.1-1.8-6.1-6.1-1.8 6.1-1.8z" /><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9z" /></svg>;
-    case 'industry':
-      return <svg {...common}><path d="M4 20V8l5 3V8l5 3V4h6v16z" /><path d="M8 15h2M14 15h2M14 18h2" /></svg>;
-    case 'market':
-      return <svg {...common}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3 12h18" /></svg>;
-    case 'selection':
-      return <svg {...common}><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5M8 10.5l1.7 1.7 3.5-3.7" /></svg>;
-    default:
-      return <svg {...common}><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
-  }
+function CommandIcon({ name, className = 'h-4 w-4 shrink-0' }) {
+  const Icon = COMMAND_ICONS[name] || LayoutDashboard;
+  return <Icon className={className} strokeWidth={1.75} aria-hidden="true" />;
 }
 
-const memberNavigation = [
-  { to: '/dashboard', label: 'Overview', icon: '⊞' },
-  { label: 'AI career guide', icon: '◇' },
-  { to: '/roadmap', label: 'Career roadmap', icon: '◇' },
-  { to: '/resumes', label: 'Resume builder', icon: '◇' },
-  { label: 'Resume analyzer', icon: '◇' },
-  { label: 'Assessments', icon: '◇' },
-  { label: 'Interview practice', icon: '◇' },
-  { label: 'Job opportunities', icon: '◇' },
-  { label: 'Community', icon: '◇' },
-  { label: 'Career directory', icon: '◇' },
+const ALL_COMMANDS = [
+  ...WORKSPACE_NAV_GROUPS.flatMap((group) =>
+    group.items.map((item) => ({
+      ...item,
+      section: group.label,
+    })),
+  ),
+  {
+    to: '/profile',
+    label: 'My Profile',
+    icon: 'profile',
+    section: 'Account',
+    keywords: 'profile onboarding availability preferences strengths handle public share',
+  },
+  {
+    to: '/industries',
+    label: 'Industry Library',
+    icon: 'roles',
+    section: 'Showcase & Jobs',
+    keywords: 'industries trends market sectors upcoming tracks',
+  },
+  {
+    to: '/career-selection',
+    label: 'Career Selection',
+    icon: 'skillGap',
+    section: 'Core',
+    keywords: 'target role goal switch direction timeline',
+  },
+  {
+    to: '/evidence?fastTrack=1',
+    label: 'Log Proof (Fast-Track GitHub Project)',
+    icon: 'evidence',
+    section: 'Quick Actions',
+    keywords: 'log proof fast track github project verify evidence credit skills',
+  },
+  {
+    to: '/resumes/new',
+    label: 'Create new resume',
+    icon: 'resumes',
+    section: 'Quick Actions',
+    keywords: 'new resume draft studio create',
+  },
 ];
 
-const phase2Navigation = [
-  { to: '/dashboard', label: 'Dashboard', icon: '⌂' },
-  { to: '/industries', label: 'Industry Library', icon: '▥' },
-  { to: '/roles', label: 'Role Marketplace', icon: '▣' },
-  { to: '/career-selection', label: 'Career Selection', icon: '◎' },
-  { to: '/profile', label: 'My Profile', icon: '♙', dividerBefore: true },
-  { to: '/roadmap', label: 'Career Roadmap', icon: '⌘' },
-  { label: 'Resources', icon: '▧', disabled: true },
-  { label: 'Settings', icon: '⚙', disabled: true },
-];
+function CommandPalette({ open, onClose, portalWorkspaces = [] }) {
+  const [query, setQuery] = useState('');
+  const navigate = useNavigate();
 
-function Brand() {
+  const commands = useMemo(() => {
+    const portalCommands = normalizePortalWorkspaces(portalWorkspaces).map((portal) => ({
+      ...portal,
+      section: 'Workspaces',
+    }));
+    return [...ALL_COMMANDS, ...portalCommands];
+  }, [portalWorkspaces]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return commands;
+    return commands.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q)
+        || item.section.toLowerCase().includes(q)
+        || String(item.keywords || '').toLowerCase().includes(q),
+    );
+  }, [commands, query]);
+
+  useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   return (
-    <Link className="figma-workspace-brand" to="/dashboard" aria-label="TalentBridge overview">
-      <img className="brand-mark" src="/assets/talentbridge-mark.png" alt="" />
-      <span>TalentBridge</span>
-    </Link>
+    <AnimatePresence>
+      {open ? (
+        <m.div
+          key="cmd-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: OVERLAY_FADE_TRANSITION }}
+          exit={{ opacity: 0, transition: { duration: 0.14 } }}
+          className="fixed inset-0 z-50 flex items-start justify-center bg-[#151C17]/55 px-4 pt-20 backdrop-blur-[2px]"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) onClose();
+          }}
+        >
+          <m.section
+            key="cmd-panel"
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: STEP_TRANSITION }}
+            exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.14 } }}
+            className="w-full max-w-lg overflow-hidden rounded-[12px] border border-[var(--border-color)] bg-[var(--bg-surface)] shadow-xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Quick navigation"
+          >
+            <div className="flex items-center gap-3 border-b border-[var(--border-color)] px-4 py-3">
+              <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              <input
+                type="text"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Jump to a workspace view or action…"
+                aria-label="Search workspace views"
+                autoFocus
+                className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-md px-2 py-1 font-mono text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              >
+                Esc
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto py-2">
+              {matches.length ? (
+                matches.map((item) => (
+                  <button
+                    key={item.to}
+                    type="button"
+                    onClick={() => {
+                      navigate(item.to);
+                      onClose();
+                    }}
+                    className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:bg-[var(--bg-elevated)] focus-visible:outline-none"
+                  >
+                    <span className="flex items-center gap-3 font-medium">
+                      <CommandIcon name={item.icon} className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                      <span>{item.label}</span>
+                    </span>
+                    <span className="text-xs text-[var(--text-secondary)]">{item.section}</span>
+                  </button>
+                ))
+              ) : (
+                <p className="px-4 py-6 text-center text-sm text-[var(--text-secondary)]">
+                  No matching workspace views for &ldquo;{query}&rdquo;.
+                </p>
+              )}
+            </div>
+          </m.section>
+        </m.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
 
-function MemberNavigation({ phase2Mode }) {
-  const items = phase2Mode ? phase2Navigation : memberNavigation;
+const MOBILE_NAV_ITEMS = [
+  { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', end: true },
+  { to: '/roadmap', label: 'Roadmap', icon: 'roadmap' },
+  { to: '/evidence', label: 'Evidence', icon: 'evidence' },
+  { to: '/resumes', label: 'Resumes', icon: 'resumes' },
+  { to: '/profile', label: 'Profile', icon: 'profile' },
+];
+
+function WorkspaceShell() {
+  const location = useLocation();
+  const { account, loading } = useCareerState();
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(null);
+
+  const portalWorkspaces = useMemo(
+    () => getAvailableWorkspaces(account?.user?.roles),
+    [account?.user?.roles],
+  );
+
+  useEffect(() => {
+    function handleShortcut(event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    }
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
+  useEffect(() => {
+    function handleFocusModeEvent(event) {
+      setFocusMode(event?.detail?.mode ?? null);
+    }
+    window.addEventListener(WORKSPACE_FOCUS_MODE_EVENT, handleFocusModeEvent);
+    return () => window.removeEventListener(WORKSPACE_FOCUS_MODE_EVENT, handleFocusModeEvent);
+  }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setFocusMode(null);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const targetId = location.hash.replace(/^#/, '');
+    if (!targetId) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const targetEl = document.getElementById(targetId);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [location.pathname, location.hash]);
+
+  if (loading && !account) {
+    return <WorkspaceShellSkeleton label="Loading your career workspace" />;
+  }
+
+  if (account && !account.onboardingCompleted) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
   return (
-    <>
-      {!phase2Mode ? <div className="figma-sidebar-section-label">YOUR CAREER</div> : null}
-      <nav className={`figma-workspace-nav${phase2Mode ? ' figma-phase2-workspace-nav' : ''}`} aria-label={phase2Mode ? 'TalentBridge workspace' : 'Your career'}>
-        {items.map((item) => {
-          const disabled = item.disabled || !item.to;
-          return (
-          <div className={item.dividerBefore ? 'figma-phase2-nav-divider' : undefined} key={item.label}>
-            {disabled ? (
-              <span className="figma-workspace-nav-link figma-nav-disabled" aria-disabled="true">
-                <span className="figma-nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
-              </span>
-            ) : (
-              <NavLink to={item.to} end={item.to === '/dashboard'} className={({ isActive }) => `figma-workspace-nav-link${isActive ? ' active' : ''}`}>
-                <span className="figma-nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
-              </NavLink>
-            )}
-          </div>
-          );
-        })}
-      </nav>
-    </>
+    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-primary)] lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="hidden lg:sticky lg:top-0 lg:block lg:h-screen lg:border-r lg:border-[var(--border-color)]">
+        <Sidebar layoutId="active-nav-pill" portalWorkspaces={portalWorkspaces} />
+      </aside>
+
+      {/* Mobile Slide-Over Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen ? (
+          <m.div
+            key="mobile-nav-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: OVERLAY_FADE_TRANSITION }}
+            exit={{ opacity: 0, transition: { duration: 0.16 } }}
+            className="fixed inset-0 z-40 flex bg-[#151C17]/55 backdrop-blur-[2px] lg:hidden"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setMobileMenuOpen(false);
+            }}
+          >
+            <m.aside
+              key="mobile-nav-drawer"
+              initial={{ x: '-100%' }}
+              animate={{ x: 0, transition: SPRING_SNAPPY }}
+              exit={{ x: '-100%', transition: { duration: 0.18 } }}
+              className="relative h-full w-72 max-w-[85vw] border-r border-[var(--border-color)] bg-[var(--bg-sidebar)] shadow-xl"
+            >
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="absolute top-2 right-2 z-10 flex h-10 w-10 items-center justify-center rounded-[8px] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <Sidebar
+                onNavigate={() => setMobileMenuOpen(false)}
+                layoutId=""
+                portalWorkspaces={portalWorkspaces}
+              />
+            </m.aside>
+          </m.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-col">
+        <TopBar
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommandPalette={() => setCommandOpen(true)}
+          focusMode={focusMode}
+        />
+
+        <main className="min-w-0 flex-1 px-4 py-4 pb-20 sm:px-6 sm:py-5 lg:pb-6">
+          <Outlet />
+        </main>
+
+        {/* Compact Mobile Bottom Navigation */}
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 grid h-[60px] grid-cols-5 border-t border-[var(--border-color)] bg-[var(--bg-surface)]/95 backdrop-blur-sm lg:hidden"
+          aria-label="Mobile workspace navigation"
+        >
+          {MOBILE_NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={Boolean(item.end)}
+              className={({ isActive }) =>
+                `flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                  isActive
+                    ? 'text-[var(--color-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`
+              }
+            >
+              <CommandIcon name={item.icon} className="h-4 w-4" />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        portalWorkspaces={portalWorkspaces}
+      />
+    </div>
   );
 }
 
 export default function WorkspaceLayout() {
-  const { user } = useUser();
-  const location = useLocation();
-  const phase2Mode = ['/industries', '/roles', '/career-selection', '/roadmap'].includes(location.pathname);
-  const displayName = user?.fullName || user?.firstName || 'Your account';
-  const roleLabel = user?.publicMetadata?.careerTitle || 'TalentBridge member';
-  const pageTitle = location.pathname.startsWith('/resumes/') ? 'Resume Studio' : ({
-    '/profile': 'Profile',
-    '/onboarding': 'Onboarding',
-    '/dashboard': 'Overview',
-    '/industries': 'Industry Library',
-    '/roles': 'Role Marketplace',
-    '/career-selection': 'Career Selection',
-    '/roadmap': 'Career Roadmap',
-    '/resumes': 'Resume Studio',
-  }[location.pathname] || 'Workspace');
-
-  return (
-    <div className={`figma-workspace-shell${phase2Mode ? ' phase2-navigation' : ''}`}>
-      <aside className="figma-workspace-sidebar">
-        <Brand />
-        <div className="figma-workspace-switcher">Personal workspace <span>⌄</span></div>
-        <MemberNavigation phase2Mode={phase2Mode} />
-        {phase2Mode ? (
-          <div className="tb-phase2-sidebar-promo">
-            <span aria-hidden="true">🚀</span>
-            <strong>Build your future</strong>
-            <p>Explore industries and career paths.</p>
-            <Link to="/industries">Explore now →</Link>
-          </div>
-        ) : (
-          <div className="figma-sidebar-secondary">
-            <span><b aria-hidden="true">⚙</b> Settings &amp; preferences</span>
-            <span><b aria-hidden="true">?</b> Help &amp; resources</span>
-          </div>
-        )}
-        <Link className="figma-sidebar-user" to="/profile" aria-label="Open your profile">
-          {user?.imageUrl ? (
-            <img src={user.imageUrl} alt="" />
-          ) : (
-            <span className="figma-sidebar-user-initials">{user?.firstName?.slice(0, 1) || '•'}</span>
-          )}
-          <span><strong>{displayName}</strong><small>{roleLabel}</small></span>
-        </Link>
-      </aside>
-
-      <div className="figma-workspace-main">
-        <header className="figma-workspace-topbar">
-          {phase2Mode ? <label className="figma-global-search figma-phase2-global-search"><span aria-hidden="true">⌕</span><input type="text" value="Search industries, roles, skills..." readOnly aria-label="Search industries, roles and skills" /></label> : <div className="figma-breadcrumbs"><span>Workspace</span><span>/</span><strong>{pageTitle}</strong></div>}
-          <div className="figma-topbar-actions">
-            {!phase2Mode ? (
-              <label className="figma-global-search">
-                <span aria-hidden="true">⌕</span>
-                <input type="text" value="Search anything..." readOnly aria-label="Search (not available in this phase)" />
-                <kbd>⌘ K</kbd>
-              </label>
-            ) : null}
-            <button className="figma-notification-button" type="button" disabled aria-label="Notifications not available yet">♧</button>
-            <UserButton />
-          </div>
-        </header>
-
-        <div className="figma-mobile-header">
-          <Brand />
-          <div><button type="button" disabled aria-label="Notifications not available yet">♧</button><UserButton /></div>
-        </div>
-
-        <main className="figma-workspace-content">
-          <Outlet />
-        </main>
-
-        <nav className="figma-mobile-bottom-nav" aria-label="Mobile workspace navigation">
-          {phase2Mode ? (
-            <>
-              <NavLink to="/dashboard" end className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="home" /><small>Home</small></NavLink>
-              <NavLink to="/industries" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="industry" /><small>Industries</small></NavLink>
-              <NavLink to="/roles" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="market" /><small>Roles</small></NavLink>
-              <NavLink to="/roadmap" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="guide" /><small>Roadmap</small></NavLink>
-              <Link to="/profile"><MobileNavigationIcon name="more" /><small>Profile</small></Link>
-            </>
-          ) : (
-            <>
-              <NavLink to="/dashboard" end className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="home" /><small>Home</small></NavLink>
-              <span aria-disabled="true"><MobileNavigationIcon name="jobs" /><small>Jobs</small></span>
-              <NavLink to="/resumes" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="resume" /><small>Resume</small></NavLink>
-              <NavLink to="/roadmap" className={({ isActive }) => isActive ? 'active' : ''}><MobileNavigationIcon name="guide" /><small>Roadmap</small></NavLink>
-              <Link to="/profile"><MobileNavigationIcon name="more" /><small>More</small></Link>
-            </>
-          )}
-        </nav>
-      </div>
-    </div>
-  );
+  return <WorkspaceShell />;
 }

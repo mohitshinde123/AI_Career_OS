@@ -1,0 +1,60 @@
+/* TalentBridge Nature Theme Design Tokens (Light + Dark Mode) */
+:root,
+[data-theme="light"] {
+  --color-primary: #547C35;
+  --color-primary-hover: #405D2D;
+  --color-primary-fg: #FFFFFF;
+  --color-secondary: #704027;
+  --color-secondary-soft: #F4E8D8;
+  --color-accent: #E6A21A;
+  --color-soft-green: #A9C486;
+
+  --bg-main: #FAF9F5;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F4F1EA;
+  --bg-sidebar: #FFFFFF;
+  --bg-active-nav: #EEF4E6;
+
+  --text-primary: #29251F;
+  --text-secondary: #756F67;
+  --text-muted: #938C83;
+
+  --border-color: #E8E3DA;
+  --input-bg: #FFFFFF;
+  --focus-ring: #A9C486;
+
+  --success: #2E8540;
+  --warning: #D99A16;
+  --danger: #D64545;
+  --info: #3979C6;
+}
+
+[data-theme="dark"],
+.dark {
+  --color-primary: #729B43;
+  --color-primary-hover: #8AB45A;
+  --color-primary-fg: #151C17;
+  --color-secondary: #A97856;
+  --color-secondary-soft: #2D251E;
+  --color-accent: #E6B65B;
+  --color-soft-green: #A9C486;
+
+  --bg-main: #151C17;
+  --bg-surface: #222D24;
+  --bg-elevated: #29362B;
+  --bg-sidebar: #1B261D;
+  --bg-active-nav: #29362B;
+
+  --text-primary: #F2F0E9;
+  --text-secondary: #B5BDB3;
+  --text-muted: #929D90;
+
+  --border-color: #364438;
+  --input-bg: #1C261E;
+  --focus-ring: #A9C486;
+
+  --success: #72B982;
+  --warning: #E6B65B;
+  --danger: #F07878;
+  --info: #78A9E8;
+}

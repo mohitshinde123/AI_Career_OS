@@ -3,9 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f9f8fc" />
-    <meta name="description" content="TalentBridge connects career goals, learning, evidence, preparation, and opportunities into one career journey." />
-    <title>TalentBridge — Your career, connected</title>
+    <meta name="theme-color" content="#FAF9F5" />
+    <link rel="icon" type="image/png" href="/assets/talentbridge-logo.png?v=2" />
+    <meta name="description" content="TalentBridge is an AI-Powered Career Operating System connecting career goals, skill trees, evidence, and role readiness." />
+    <meta property="og:title" content="TalentBridge — Career Operating System" />
+    <meta property="og:description" content="Understand where you are, what is missing, what your goal is, and what to do next." />
+    <title>TalentBridge — Career Operating System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap"
+    />
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('theme') || window.localStorage.getItem('talentbridge-theme');
+          var theme = stored === 'dark' || stored === 'light' ? stored : 'light';
+          var isDark = theme === 'dark';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.classList.toggle('dark', isDark);
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#151C17' : '#FAF9F5');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

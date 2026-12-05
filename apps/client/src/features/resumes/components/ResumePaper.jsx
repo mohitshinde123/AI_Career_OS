@@ -1,3 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  A4_PAPER_MIN_HEIGHT_PX,
+  A4_PAPER_WIDTH_PX,
+  computeScaledFrameDimensions,
+} from '../previewScale.js';
+
 function contactLine(personalInfo = {}) {
   return [
     personalInfo.email,
@@ -574,16 +581,65 @@ export default function ResumePaper({
   templateId = 'classic-ats',
   layout = {},
   zoom = 82,
+  scale,
+  stageRef,
 }) {
   const info = content.personalInfo || {};
+  const paperRef = useRef(null);
+  const [paperHeight, setPaperHeight] = useState(A4_PAPER_MIN_HEIGHT_PX);
 
-  const normalizedZoom = Math.max(
-    0.28,
-    Math.min(1.1, Number(zoom) / 100 || 0.82),
+  const activeScale = Math.max(
+    0.35,
+    Math.min(
+      1.2,
+      Number.isFinite(Number(scale)) && Number(scale) > 0
+        ? Number(scale)
+        : Number(zoom) / 100 || 0.62,
+    ),
   );
 
+  useEffect(() => {
+    const paperEl = paperRef.current;
+
+    if (!paperEl) {
+      return undefined;
+    }
+
+    const measureHeight = () => {
+      const nextHeight = Math.max(
+        A4_PAPER_MIN_HEIGHT_PX,
+        Math.ceil(paperEl.scrollHeight || paperEl.offsetHeight || A4_PAPER_MIN_HEIGHT_PX),
+      );
+
+      setPaperHeight((previous) =>
+        Math.abs(previous - nextHeight) > 2 ? nextHeight : previous,
+      );
+    };
+
+    measureHeight();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    const observer = new ResizeObserver(measureHeight);
+    observer.observe(paperEl);
+
+    return () => observer.disconnect();
+  }, [content, layout, targetRole, templateId]);
+
+  const scaledDimensions = computeScaledFrameDimensions(activeScale, paperHeight);
+
   const frameStyle = {
-    '--resume-preview-zoom': normalizedZoom,
+    width: `${scaledDimensions.width}px`,
+    height: `${scaledDimensions.height}px`,
+  };
+
+  const paperStyle = {
+    width: `${A4_PAPER_WIDTH_PX}px`,
+    minHeight: `${A4_PAPER_MIN_HEIGHT_PX}px`,
+    transform: `scale(${activeScale})`,
+    transformOrigin: 'top left',
   };
 
   const visible = layout.visibleSections || {};
@@ -754,6 +810,7 @@ export default function ResumePaper({
 
   return (
     <div
+      ref={stageRef}
       className="tb-resume-paper-viewport"
       aria-label="Resume preview viewport"
     >
@@ -762,6 +819,7 @@ export default function ResumePaper({
         style={frameStyle}
       >
         <article
+          ref={paperRef}
           id="resume-print-root"
           className={[
             'tb-resume-paper',
@@ -772,7 +830,7 @@ export default function ResumePaper({
             `margins-${pageMargins}`,
             `accent-${accent}`,
           ].join(' ')}
-          style={frameStyle}
+          style={paperStyle}
           aria-label="Live A4 resume preview"
           data-template={activeTemplateId}
           data-density={density}

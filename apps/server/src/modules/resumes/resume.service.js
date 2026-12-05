@@ -822,6 +822,14 @@ export async function updateResumeDraft(user, resumeId, input) {
 }
 
 export async function updateResumeTargetRole(user, resumeId, input) {
+  if (!mongoose.isValidObjectId(resumeId)) {
+    throw new ResumeError(
+      'The resume could not be found.',
+      404,
+      'RESUME_NOT_FOUND',
+    );
+  }
+
   const targetRole = await resolveTargetRole(
     user,
     {
@@ -1228,6 +1236,14 @@ export async function importRoadmapItem(user, resumeId, input) {
 }
 
 export async function saveResumeVersion(user, resumeId, input) {
+  if (!mongoose.isValidObjectId(resumeId)) {
+    throw new ResumeError(
+      'The resume could not be found.',
+      404,
+      'RESUME_NOT_FOUND',
+    );
+  }
+
   const result = await inTransaction(async (session) => {
     const resume = await Resume.findOne({
       _id: resumeId,
@@ -1327,6 +1343,14 @@ export async function listResumeVersions(user, resumeId) {
 export async function getResumeVersion(user, resumeId, versionId) {
   await getOwnedResume(user, resumeId);
 
+  if (!mongoose.isValidObjectId(versionId)) {
+    throw new ResumeError(
+      'The resume version could not be found.',
+      404,
+      'RESUME_VERSION_NOT_FOUND',
+    );
+  }
+
   const version = await ResumeVersion.findOne({
     _id: versionId,
     resumeId,
@@ -1352,6 +1376,21 @@ export async function restoreResumeVersion(
   versionId,
   input,
 ) {
+  if (!mongoose.isValidObjectId(resumeId)) {
+    throw new ResumeError(
+      'The resume could not be found.',
+      404,
+      'RESUME_NOT_FOUND',
+    );
+  }
+  if (!mongoose.isValidObjectId(versionId)) {
+    throw new ResumeError(
+      'The resume version could not be found.',
+      404,
+      'RESUME_VERSION_NOT_FOUND',
+    );
+  }
+
   const result = await inTransaction(async (session) => {
     const resume = await Resume.findOne({
       _id: resumeId,
@@ -1490,6 +1529,14 @@ export async function archiveResume(
   resumeId,
   expectedRecordVersion,
 ) {
+  if (!mongoose.isValidObjectId(resumeId)) {
+    throw new ResumeError(
+      'The resume could not be found.',
+      404,
+      'RESUME_NOT_FOUND',
+    );
+  }
+
   const updated = await Resume.findOneAndUpdate(
     {
       _id: resumeId,
@@ -1642,6 +1689,14 @@ export async function getResumeVersionForPdf(
   versionId,
 ) {
   await getOwnedResume(user, resumeId);
+
+  if (!mongoose.isValidObjectId(versionId)) {
+    throw new ResumeError(
+      'The resume version could not be found.',
+      404,
+      'RESUME_VERSION_NOT_FOUND',
+    );
+  }
 
   const version = await ResumeVersion.findOne({
     _id: versionId,
