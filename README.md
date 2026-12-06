@@ -8,7 +8,11 @@ TalentBridge is a career-development platform that brings career discovery, role
 
 <p>
   <a href="https://ai-career-os-ten.vercel.app/" target="_blank" rel="noopener noreferrer">
+<<<<<<< HEAD
     <strong>🌐 View Live Project</strong>
+=======
+    <strong>🌐 Live Demo- TalentBridge</strong>
+>>>>>>> 48b691a (README update with ScreenShots)
   </a>
 </p>
 
@@ -309,13 +313,17 @@ npm run check:server
 
 The repository includes audit screenshots under [`docs/audit-screenshots/`](./docs/audit-screenshots/).
 
-| Landing and Navigation | Role Roadmap |
+| Landing and Navigation | User Dashboard |
 | :---: | :---: |
-| ![Landing page desktop screenshot](./docs/audit-screenshots/01-landing-desktop.png) | ![Roadmap desktop screenshot](./docs/audit-screenshots/10-roadmap-desktop.png) |
+| ![Landing page desktop screenshot](./docs/audit-screenshots/landing-page.png) | ![User Dashboard desktop screenshot](./docs/audit-screenshots/user-dashboard.png) |
 
-| Resume Studio | Industry Library |
+| Resume Studio | Industry Role Marketplace |
 | :---: | :---: |
-| ![Resume Studio desktop screenshot](./docs/audit-screenshots/17-resume-studio-desktop.png) | ![Industry Library desktop screenshot](./docs/audit-screenshots/09-industry-library-desktop.png) |
+| ![Resume Studio desktop screenshot](./docs/audit-screenshots/resume-studio.png) | ![Industry Role Marketplace desktop screenshot](./docs/audit-screenshots/industry-role-marketplace.png) |
+
+| Company Directory | Assessments |
+| :---: | :---: |
+| ![Company Directory desktop screenshot](./docs/audit-screenshots/company-directory.png) | ![Assessments desktop screenshot](./docs/audit-screenshots/assessment.png) |
 
 ## Contributing and License
 
