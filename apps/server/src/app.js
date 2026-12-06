@@ -94,7 +94,7 @@ export function createApp(options = {}) {
         'Content-Type',
         'Authorization',
       ],
-      exposedHeaders: ['X-Request-ID'],
+      exposedHeaders: ['X-Request-ID', 'Retry-After'],
     }),
   );
 

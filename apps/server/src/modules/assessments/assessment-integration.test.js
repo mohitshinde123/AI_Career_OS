@@ -10,7 +10,11 @@ import {
   listAttemptsQuerySchema,
   submitAttemptSchema,
 } from './assessment.schemas.js';
-import { resolveTemplateForSkill } from './assessment.service.js';
+import {
+  AssessmentError,
+  reserveAssessmentAttemptQuota,
+  resolveTemplateForSkill,
+} from './assessment.service.js';
 import { SEEDED_ASSESSMENT_TEMPLATES } from './assessment-banks.seed.js';
 import { computeNextBestAction } from '../next-best-action/next-best-action-engine.js';
 import { computePortfolioReadiness } from '../evidence/portfolio-readiness.engine.js';
@@ -119,6 +123,67 @@ test('Assessment Zod schemas enforce strict payloads and valid targets', () => {
   // Query defaults
   const parsedQuery = listAttemptsQuerySchema.parse({});
   assert.equal(parsedQuery.limit, 20);
+});
+
+test('assessment service quota atomically rejects concurrent starts beyond five per hour', async () => {
+  const rows = new Map();
+  const nowMs = 1_700_500_000_000;
+  const atomicBucketModel = {
+    findOneAndUpdate(filter, update, options = {}) {
+      return {
+        async lean() {
+          const existing = rows.get(filter.key);
+          if (filter.resetAt?.$gt) {
+            if (!existing || existing.resetAt <= filter.resetAt.$gt) return null;
+            existing.hits += update.$inc?.hits || 0;
+            return { ...existing };
+          }
+          if (options.upsert && !existing) {
+            const created = {
+              key: filter.key,
+              hits: update.$set.hits,
+              resetAt: update.$set.resetAt,
+              expiresAt: update.$set.expiresAt,
+            };
+            rows.set(filter.key, created);
+            return { ...created };
+          }
+          if (options.upsert && existing) {
+            const duplicate = new Error('Duplicate active quota key');
+            duplicate.code = 11000;
+            throw duplicate;
+          }
+          if (existing && update.$inc?.hits) {
+            existing.hits += update.$inc.hits;
+            return { ...existing };
+          }
+          return null;
+        },
+      };
+    },
+  };
+
+  const results = await Promise.allSettled(
+    Array.from({ length: 8 }, () => reserveAssessmentAttemptQuota('assessment-user-1', {
+      nowMs,
+      storeOptions: {
+        isDbReady: () => true,
+        model: atomicBucketModel,
+      },
+    })),
+  );
+  const accepted = results.filter((result) => result.status === 'fulfilled');
+  const rejected = results.filter((result) => result.status === 'rejected');
+
+  assert.equal(accepted.length, 5);
+  assert.equal(rejected.length, 3);
+  assert.ok(rejected.every((result) => (
+    result.reason instanceof AssessmentError
+    && result.reason.statusCode === 429
+    && result.reason.code === 'ASSESSMENT_RATE_LIMITED'
+    && result.reason.details.retryAfterSeconds > 0
+  )));
+  assert.equal(rows.get('assessment-attempt-service:assessment-user-1').hits, 8);
 });
 
 test('resolveTemplateForSkill matches canonical skills, aliases, and falls back deterministically', () => {

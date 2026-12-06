@@ -16,6 +16,8 @@ import { RoleRoadmapNode } from '../../models/RoleRoadmapNode.js';
 import { RoleSkillRequirement } from '../../models/RoleSkillRequirement.js';
 import { Skill } from '../../models/Skill.js';
 import { upsertWithDuplicateKeyRetry } from '../../lib/mongo-upsert.js';
+import { incrementRateLimitBucket } from '../../lib/distributed-store.js';
+import { retryAfterSecondsForReset } from '../../middleware/rate-limit-response.js';
 import { deriveNodeEligibility } from '../roadmaps/roadmap-graph-validator.js';
 import { getHigherTier, getTierLabel, TIER_RANK } from '../evidence/evidence-verifier.engine.js';
 import { SEEDED_ASSESSMENT_TEMPLATES } from './assessment-banks.seed.js';
@@ -49,6 +51,42 @@ let templatesSyncedInProcess = false;
 
 function ownerFilter(user) {
   return { ownerUserId: user._id, clerkUserId: user.clerkUserId };
+}
+
+export async function reserveAssessmentAttemptQuota(
+  userId,
+  { nowMs = Date.now(), storeOptions = {} } = {},
+) {
+  const rateCheck = await incrementRateLimitBucket(
+    'assessment-attempt-service',
+    String(userId),
+    60 * 60 * 1000,
+    {
+      ...storeOptions,
+      nowMs,
+      failureMode: 'fail-closed',
+    },
+  );
+  const retryAfterSeconds = retryAfterSecondsForReset(
+    rateCheck.resetTime,
+    60 * 60 * 1000,
+    nowMs,
+  );
+
+  if (rateCheck.totalHits > MAX_ATTEMPTS_PER_HOUR) {
+    throw new AssessmentError(
+      `You have reached the hourly limit of ${MAX_ATTEMPTS_PER_HOUR} assessment attempts. Please take a short break and try again soon.`,
+      429,
+      'ASSESSMENT_RATE_LIMITED',
+      {
+        maxAttemptsPerHour: MAX_ATTEMPTS_PER_HOUR,
+        resetAt: rateCheck.resetTime.toISOString(),
+        retryAfterSeconds,
+      },
+    );
+  }
+
+  return rateCheck;
 }
 
 function normalizeLookupToken(value) {
@@ -692,20 +730,8 @@ export async function startAssessmentAttempt(user, input) {
     );
   }
 
-  // Enforce persistent hourly rate limit (max 5 attempts / hour / user)
-  const oneHourAgo = new Date(nowMs - 60 * 60 * 1000);
-  const recentAttemptCount = await AssessmentAttempt.countDocuments({
-    ...ownerFilter(user),
-    createdAt: { $gte: oneHourAgo },
-  });
-  if (recentAttemptCount >= MAX_ATTEMPTS_PER_HOUR) {
-    throw new AssessmentError(
-      `You have reached the hourly limit of ${MAX_ATTEMPTS_PER_HOUR} assessment attempts. Please take a short break and try again soon.`,
-      429,
-      'ASSESSMENT_RATE_LIMITED',
-      { maxAttemptsPerHour: MAX_ATTEMPTS_PER_HOUR },
-    );
-  }
+  // Reserve atomically so concurrent starts cannot exceed the hourly cap.
+  await reserveAssessmentAttemptQuota(user._id, { nowMs });
 
   // Build rotated servedItems + strictly server-side gradingKey
   let servedItems = [];

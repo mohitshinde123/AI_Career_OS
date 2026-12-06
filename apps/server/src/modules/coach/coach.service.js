@@ -14,6 +14,7 @@
 
 import { env } from '../../config/env.js';
 import { incrementRateLimitBucket } from '../../lib/distributed-store.js';
+import { retryAfterSecondsForReset } from '../../middleware/rate-limit-response.js';
 import { CareerProfile } from '../../models/CareerProfile.js';
 import { CareerGoal } from '../../models/CareerGoal.js';
 import { SkillGapSnapshot } from '../../models/SkillGapSnapshot.js';
@@ -386,6 +387,7 @@ export async function askCareerCoach(
     models: overrides = {},
     aiResponder = null,
     checkRateLimit = null,
+    incrementRateLimit = incrementRateLimitBucket,
   } = {},
 ) {
   const scope = ownerScope(user);
@@ -396,19 +398,27 @@ export async function askCareerCoach(
   // 2. Enforce distributed 20/hour/user rate limit.
   const rateResult = checkRateLimit
     ? await checkRateLimit(scope)
-    : await incrementRateLimitBucket({
-      namespace: 'coach-ask-user',
-      key: String(scope.ownerUserId),
-      windowMs: COACH_ASK_WINDOW_MS,
-      limit: COACH_ASK_HOURLY_LIMIT,
-    });
+    : await incrementRateLimit(
+      'coach-ask-service',
+      String(scope.ownerUserId),
+      COACH_ASK_WINDOW_MS,
+      { failureMode: 'fail-closed' },
+    );
 
-  if (rateResult && rateResult.allowed === false) {
+  if (
+    rateResult
+    && (rateResult.allowed === false || Number(rateResult.totalHits) > COACH_ASK_HOURLY_LIMIT)
+  ) {
+    const resetAt = rateResult.resetTime instanceof Date
+      ? rateResult.resetTime.toISOString()
+      : (rateResult.resetAt || null);
+    const retryAfterSeconds = Number(rateResult.retryAfterSeconds)
+      || retryAfterSecondsForReset(rateResult.resetTime || rateResult.resetAt, COACH_ASK_WINDOW_MS);
     throw new CoachError(
       'You have reached the hourly Career Coach question limit (20/hour). Please review your current action plan or try again shortly.',
       429,
       'COACH_RATE_LIMITED',
-      { resetAt: rateResult.resetAt || null },
+      { resetAt, retryAfterSeconds },
     );
   }
 

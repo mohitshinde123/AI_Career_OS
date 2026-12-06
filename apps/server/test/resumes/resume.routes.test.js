@@ -7,7 +7,7 @@ process.env.CLERK_SECRET_KEY ||= 'sk_test_route_placeholder';
 process.env.CLERK_PUBLISHABLE_KEY ||= 'pk_test_route_placeholder';
 process.env.NODE_ENV ||= 'test';
 
-const { apiRouter } = await import('../../src/routes/index.js');
+const { apiRouter, resumeAiRateLimiter } = await import('../../src/routes/index.js');
 
 test('Resume API routes are registered under the authenticated API router', () => {
   const routes = apiRouter.stack
@@ -50,7 +50,12 @@ test('Resume API routes are registered under the authenticated API router', () =
   const middlewareNames = importRoute.stack.map((layer) => layer.handle?.name || '');
   const authIdx = middlewareNames.indexOf('requireAuth');
   const uploadIdx = middlewareNames.findIndex((name) => /upload/i.test(name));
+  const limiterIdx = importRoute.stack.findIndex((layer) => layer.handle === resumeAiRateLimiter);
   assert.ok(authIdx >= 0 && uploadIdx > authIdx, 'Import route must run requireAuth before upload middleware');
+  assert.ok(
+    limiterIdx > uploadIdx && limiterIdx < importRoute.stack.length - 1,
+    'Import route must validate the upload before consuming AI quota and limit before import handling',
+  );
 
   for (const [method, path] of expected) {
     const route = routes.find((item) => item.path === path && item.methods[method]);
@@ -149,6 +154,38 @@ test('errorHandler maps 413 PayloadTooLargeError to structured 413 PAYLOAD_TOO_L
 
   assert.equal(capturedStatus, 413);
   assert.equal(capturedBody?.error?.code, 'PAYLOAD_TOO_LARGE');
+});
+
+test('errorHandler maps fail-closed limiter errors to standard 503 envelope', async () => {
+  const { errorHandler } = await import('../../src/middleware/error-handler.js');
+  let capturedStatus = null;
+  let capturedBody = null;
+  const res = {
+    headersSent: false,
+    status(code) {
+      capturedStatus = code;
+      return this;
+    },
+    json(body) {
+      capturedBody = body;
+      return this;
+    },
+  };
+
+  errorHandler(
+    {
+      statusCode: 503,
+      code: 'RATE_LIMIT_STORE_UNAVAILABLE',
+      message: 'Rate limiting is temporarily unavailable.',
+    },
+    { requestId: 'req_test_limiter_503' },
+    res,
+    () => {},
+  );
+
+  assert.equal(capturedStatus, 503);
+  assert.equal(capturedBody?.error?.code, 'RATE_LIMIT_STORE_UNAVAILABLE');
+  assert.equal(capturedBody?.error?.requestId, 'req_test_limiter_503');
 });
 
 test('GEMINI_MODEL_CANDIDATES defaults to valid Gemini 2.5 models', async () => {

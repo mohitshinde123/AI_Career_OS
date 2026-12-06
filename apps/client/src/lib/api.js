@@ -1,5 +1,5 @@
 function resolveApiBaseUrl() {
-  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim();
+  const configured = (import.meta.env?.VITE_API_BASE_URL || '').trim();
   if (!configured) return '/api/v1';
   if (/^https?:\/\/(localhost|127\.0\.0\.1):4000(\/api\/v1)?\/?$/i.test(configured)) {
     return '/api/v1';
@@ -10,24 +10,56 @@ function resolveApiBaseUrl() {
 const API_BASE_URL = resolveApiBaseUrl();
 
 export class ApiError extends Error {
-  constructor(message, status, code = 'REQUEST_FAILED', details = null) {
+  constructor(message, status, code = 'REQUEST_FAILED', details = null, retryAfterSeconds = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function parseRetryAfter(response) {
+  const value = response.headers?.get?.('Retry-After')?.trim();
+  if (!value) return null;
+
+  if (/^\d+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isFinite(seconds) ? seconds : null;
+  }
+
+  const retryAtMs = Date.parse(value);
+  if (!Number.isFinite(retryAtMs)) return null;
+  return Math.max(0, Math.ceil((retryAtMs - Date.now()) / 1000));
+}
+
+function createResponseApiError(response, payload, fallbackMessage, fallbackCode) {
+  const errorPayload = payload?.error;
+  const errorObject = errorPayload && typeof errorPayload === 'object'
+    ? errorPayload
+    : null;
+  const message = typeof errorPayload === 'string'
+    ? errorPayload
+    : (errorObject?.message || fallbackMessage);
+  const retryAfterSeconds = parseRetryAfter(response);
+  const messageWithWaitHint = retryAfterSeconds !== null && retryAfterSeconds > 0
+    ? `${message} Please wait ~${retryAfterSeconds} seconds before trying again.`
+    : message;
+
+  return new ApiError(
+    messageWithWaitHint,
+    response.status,
+    errorObject?.code || fallbackCode,
+    errorObject?.details || null,
+    retryAfterSeconds,
+  );
 }
 
 async function readJsonResponse(response, fallbackMessage) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(
-      payload?.error?.message || fallbackMessage,
-      response.status,
-      payload?.error?.code || 'REQUEST_FAILED',
-      payload?.error?.details || null,
-    );
+    throw createResponseApiError(response, payload, fallbackMessage, 'REQUEST_FAILED');
   }
   return payload?.data;
 }
@@ -119,11 +151,7 @@ function filenameFromDisposition(response, fallback) {
 async function readPdfResponse(response, fallbackFilename) {
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new ApiError(
-      payload?.error?.message || 'The PDF could not be generated.',
-      response.status,
-      payload?.error?.code || 'PDF_DOWNLOAD_FAILED',
-    );
+    throw createResponseApiError(response, payload, 'The PDF could not be generated.', 'PDF_DOWNLOAD_FAILED');
   }
   const blob = await response.blob();
   if (!blob.size || !/^application\/pdf(?:;|$)/i.test(blob.type || '')) {
@@ -219,11 +247,7 @@ export async function apiDownloadCsv(path, { token, signal, fallbackFilename = '
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new ApiError(
-      payload?.error?.message || 'The CSV export could not be generated.',
-      response.status,
-      payload?.error?.code || 'CSV_DOWNLOAD_FAILED',
-    );
+    throw createResponseApiError(response, payload, 'The CSV export could not be generated.', 'CSV_DOWNLOAD_FAILED');
   }
   const csvText = await response.text();
   const filename = filenameFromDisposition(response, fallbackFilename);

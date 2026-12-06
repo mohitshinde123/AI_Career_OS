@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { createDistributedRateLimitStore } from '../../lib/distributed-store.js';
+import { setRetryAfterHeader } from '../../middleware/rate-limit-response.js';
 import {
   companyRecommendationsQuerySchema,
   companySlugParamSchema,
@@ -22,6 +25,42 @@ import {
 } from './companies.prep-plan.service.js';
 
 export const companiesRouter = Router();
+const COMPANY_PREP_PLAN_WINDOW_MS = 60 * 60 * 1000;
+
+export function createCompanyPrepPlanRateLimiter({
+  limit = 10,
+  windowMs = COMPANY_PREP_PLAN_WINDOW_MS,
+  store,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    store: store || createDistributedRateLimitStore({
+      prefix: 'company-prep-plan-ai',
+      windowMs,
+      failureMode: 'fail-closed',
+    }),
+    keyGenerator: (req) => (
+      req.talentBridgeUser?._id
+        ? `company-prep-plan-user:${String(req.talentBridgeUser._id)}`
+        : `company-prep-plan-ip:${ipKeyGenerator(req.ip || '127.0.0.1')}`
+    ),
+    handler: (req, res) => {
+      setRetryAfterHeader(req, res, windowMs);
+      res.status(429).json({
+        error: {
+          code: 'COMPANY_PREP_PLAN_RATE_LIMITED',
+          message: 'Too many company preparation plans generated in the last hour. Please wait and try again.',
+          requestId: req.requestId,
+        },
+      });
+    },
+  });
+}
+
+export const companyPrepPlanAiRateLimiter = createCompanyPrepPlanRateLimiter();
 
 companiesRouter.get('/', async (req, res, next) => {
   try {
@@ -84,7 +123,7 @@ companiesRouter.get('/:slug/prep-plan', async (req, res, next) => {
   }
 });
 
-companiesRouter.post('/:slug/prep-plan', async (req, res, next) => {
+companiesRouter.post('/:slug/prep-plan', companyPrepPlanAiRateLimiter, async (req, res, next) => {
   try {
     const { slug } = companySlugParamSchema.parse(req.params);
     const input = generateCompanyPrepPlanSchema.parse(req.body || {});

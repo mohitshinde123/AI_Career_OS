@@ -144,6 +144,7 @@ import {
   submitAssessmentAttempt,
 } from '../modules/assessments/assessment.service.js';
 import { createDistributedRateLimitStore } from '../lib/distributed-store.js';
+import { setRetryAfterHeader } from '../middleware/rate-limit-response.js';
 import {
   exportUserAccountData,
   purgeUserAccountData,
@@ -277,13 +278,18 @@ const assessmentAttemptRateLimiter = rateLimit({
   limit: 20,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  store: createDistributedRateLimitStore({ prefix: 'assessment-attempt', windowMs: 60 * 60 * 1000 }),
+  store: createDistributedRateLimitStore({
+    prefix: 'assessment-attempt',
+    windowMs: 60 * 60 * 1000,
+    failureMode: 'fail-closed',
+  }),
   keyGenerator: (req) => (
     req.talentBridgeUser?._id
       ? `assessment-user:${String(req.talentBridgeUser._id)}`
       : `assessment-ip:${ipKeyGenerator(req.ip || '127.0.0.1')}`
   ),
   handler: (req, res) => {
+    setRetryAfterHeader(req, res, 60 * 60 * 1000);
     res.status(429).json({
       error: {
         code: 'ASSESSMENT_RATE_LIMITED',
@@ -299,13 +305,18 @@ const interviewSessionRateLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  store: createDistributedRateLimitStore({ prefix: 'interview-session-http', windowMs: 60 * 60 * 1000 }),
+  store: createDistributedRateLimitStore({
+    prefix: 'interview-session-http',
+    windowMs: 60 * 60 * 1000,
+    failureMode: 'fail-closed',
+  }),
   keyGenerator: (req) => (
     req.talentBridgeUser?._id
       ? `interview-user:${String(req.talentBridgeUser._id)}`
       : `interview-ip:${ipKeyGenerator(req.ip || '127.0.0.1')}`
   ),
   handler: (req, res) => {
+    setRetryAfterHeader(req, res, 60 * 60 * 1000);
     res.status(429).json({
       error: {
         code: 'INTERVIEW_RATE_LIMITED',
@@ -316,18 +327,23 @@ const interviewSessionRateLimiter = rateLimit({
   },
 });
 
-const resumeAiRateLimiter = rateLimit({
+export const resumeAiRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 20,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  store: createDistributedRateLimitStore({ prefix: 'resume-ai-http', windowMs: 60 * 60 * 1000 }),
+  store: createDistributedRateLimitStore({
+    prefix: 'resume-ai-http',
+    windowMs: 60 * 60 * 1000,
+    failureMode: 'fail-closed',
+  }),
   keyGenerator: (req) => (
     req.talentBridgeUser?._id
       ? `resume-ai-user:${String(req.talentBridgeUser._id)}`
       : `resume-ai-ip:${ipKeyGenerator(req.ip || '127.0.0.1')}`
   ),
   handler: (req, res) => {
+    setRetryAfterHeader(req, res, 60 * 60 * 1000);
     res.status(429).json({
       error: {
         code: 'RESUME_AI_RATE_LIMITED',
@@ -361,13 +377,18 @@ const coachAskRateLimiter = rateLimit({
   limit: 20,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  store: createDistributedRateLimitStore({ prefix: 'coach-ask-http', windowMs: 60 * 60 * 1000 }),
+  store: createDistributedRateLimitStore({
+    prefix: 'coach-ask-http',
+    windowMs: 60 * 60 * 1000,
+    failureMode: 'fail-closed',
+  }),
   keyGenerator: (req) => (
     req.talentBridgeUser?._id
       ? `coach-user:${String(req.talentBridgeUser._id)}`
       : `coach-ip:${ipKeyGenerator(req.ip || '127.0.0.1')}`
   ),
   handler: (req, res) => {
+    setRetryAfterHeader(req, res, 60 * 60 * 1000);
     res.status(429).json({
       error: {
         code: 'COACH_RATE_LIMITED',
@@ -768,7 +789,7 @@ apiRouter.post('/resumes/:resumeId/versions/:versionId/restore', requireAuth, as
   res.json(ok(result));
 }));
 
-apiRouter.post('/resumes/:resumeId/import-file', requireAuth, uploadResumeFile, asyncRoute(async (req, res) => {
+apiRouter.post('/resumes/:resumeId/import-file', requireAuth, uploadResumeFile, resumeAiRateLimiter, asyncRoute(async (req, res) => {
   const result = await importResumeFile(req.talentBridgeUser, req.params.resumeId, req.file, req.body);
   await syncCareerStateDecisionSnapshotsSafely(req.talentBridgeUser, 'resume_file_imported');
   res.json(ok(result));

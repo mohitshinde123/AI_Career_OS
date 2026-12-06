@@ -6,7 +6,10 @@ import { InterviewEvaluation } from '../../models/InterviewEvaluation.js';
 import { EvidenceItem, EVIDENCE_SOURCE_FLOW_VALUES, EVIDENCE_TYPE_VALUES } from '../../models/EvidenceItem.js';
 import { EvidenceVerificationCheck } from '../../models/EvidenceVerificationCheck.js';
 import { RoadmapNodeProgress } from '../../models/RoadmapNodeProgress.js';
-import { resetInMemoryDistributedStores } from '../../lib/distributed-store.js';
+import {
+  incrementRateLimitBucket,
+  resetInMemoryDistributedStores,
+} from '../../lib/distributed-store.js';
 import {
   assertNoLiveCheating,
   detectLiveCheatingAttempt,
@@ -327,6 +330,17 @@ function createPhase10Harness() {
 
   const opts = {
     models,
+    incrementRateLimit: (prefix, key, windowMs, options) => incrementRateLimitBucket(
+      prefix,
+      key,
+      windowMs,
+      {
+        ...options,
+        isDbReady: () => false,
+        failureMode: 'fail-open',
+        logger: { warn() {}, error() {} },
+      },
+    ),
     startSession: mockStartSession,
     enrichPlan: async ({ plan }) => ({ turns: plan, aiEnrichmentMode: 'deterministic' }),
     enrichEvaluation: async ({ baseEvaluation }) => baseEvaluation,

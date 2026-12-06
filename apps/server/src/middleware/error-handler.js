@@ -58,6 +58,11 @@ export function errorHandler(error, req, res, next) {
     return next(error);
   }
 
+  const retryAfterSeconds = Number(error?.details?.retryAfterSeconds);
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+    res.setHeader?.('Retry-After', String(Math.max(1, Math.ceil(retryAfterSeconds))));
+  }
+
   // Zod request and shared-contract validation errors.
   if (error?.name === 'ZodError' || Array.isArray(error?.issues)) {
     const details = formatZodDetails(error);
@@ -110,6 +115,16 @@ export function errorHandler(error, req, res, next) {
         ...(error.details !== undefined
           ? { details: error.details }
           : {}),
+        requestId: req.requestId,
+      },
+    });
+  }
+
+  if (error?.code === 'RATE_LIMIT_STORE_UNAVAILABLE') {
+    return res.status(503).json({
+      error: {
+        code: error.code,
+        message: error.message,
         requestId: req.requestId,
       },
     });

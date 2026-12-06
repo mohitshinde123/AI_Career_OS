@@ -2,6 +2,7 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { requireAuth } from '../../middleware/require-auth.js';
 import { createDistributedRateLimitStore } from '../../lib/distributed-store.js';
+import { setRetryAfterHeader } from '../../middleware/rate-limit-response.js';
 import {
   AI_BUSY_ERROR_MESSAGE,
   clearChatHistory,
@@ -9,21 +10,39 @@ import {
   sendChatMessage,
 } from './chat.service.js';
 
-export const chatSendRateLimiter = rateLimit({
-  windowMs: 60_000,
-  limit: 20,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  store: createDistributedRateLimitStore({ prefix: 'career-guide-chat', windowMs: 60_000 }),
-  keyGenerator: (req) => {
-    const userId = req.talentBridgeUser?._id;
-    return userId ? `user:${String(userId)}` : 'anonymous-chat';
-  },
-  handler: (_req, res) =>
-    res.status(429).json({
-      error: 'Too many messages sent in a short time. Please wait a moment and try again.',
+export function createChatSendRateLimiter({
+  limit = 20,
+  windowMs = 60_000,
+  store,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    store: store || createDistributedRateLimitStore({
+      prefix: 'career-guide-chat',
+      windowMs,
+      failureMode: 'fail-closed',
     }),
-});
+    keyGenerator: (req) => {
+      const userId = req.talentBridgeUser?._id;
+      return userId ? `user:${String(userId)}` : 'anonymous-chat';
+    },
+    handler: (req, res) => {
+      setRetryAfterHeader(req, res, windowMs);
+      return res.status(429).json({
+        error: {
+          code: 'CHAT_RATE_LIMITED',
+          message: 'Too many messages sent in a short time. Please wait a moment and try again.',
+          requestId: req.requestId,
+        },
+      });
+    },
+  });
+}
+
+export const chatSendRateLimiter = createChatSendRateLimiter();
 
 function handleFlatChatError(res, error) {
   const statusCode = Number(error?.statusCode);

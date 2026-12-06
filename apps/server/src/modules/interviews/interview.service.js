@@ -16,6 +16,7 @@ import { RoleRoadmapEdge } from '../../models/RoleRoadmapEdge.js';
 import { RoleRoadmapNode } from '../../models/RoleRoadmapNode.js';
 import { SkillGapSnapshot } from '../../models/SkillGapSnapshot.js';
 import { incrementRateLimitBucket } from '../../lib/distributed-store.js';
+import { retryAfterSecondsForReset } from '../../middleware/rate-limit-response.js';
 import { deriveNodeEligibility } from '../roadmaps/roadmap-graph-validator.js';
 import { getHigherTier } from '../evidence/evidence-verifier.engine.js';
 import {
@@ -336,8 +337,13 @@ export async function createInterviewSession(user, input = {}, opts = {}) {
     'interview-session-create',
     String(user._id),
     RATE_LIMIT_WINDOW_MS,
+    { failureMode: 'fail-closed' },
   );
   if (rateCheck.totalHits > MAX_INTERVIEW_SESSIONS_PER_HOUR) {
+    const retryAfterSeconds = retryAfterSecondsForReset(
+      rateCheck.resetTime,
+      RATE_LIMIT_WINDOW_MS,
+    );
     throw new InterviewError(
       `You have reached the hourly limit of ${MAX_INTERVIEW_SESSIONS_PER_HOUR} interview sessions. Please resume an existing session or try again later.`,
       429,
@@ -345,6 +351,7 @@ export async function createInterviewSession(user, input = {}, opts = {}) {
       {
         limit: MAX_INTERVIEW_SESSIONS_PER_HOUR,
         resetAt: rateCheck.resetTime instanceof Date ? rateCheck.resetTime.toISOString() : rateCheck.resetTime,
+        retryAfterSeconds,
       },
     );
   }

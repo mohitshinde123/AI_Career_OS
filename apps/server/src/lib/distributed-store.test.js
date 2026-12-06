@@ -6,6 +6,7 @@ import {
   deleteDistributedCache,
   getDistributedCache,
   incrementRateLimitBucket,
+  RateLimitStoreUnavailableError,
   resetInMemoryDistributedStores,
   resetRateLimitBucket,
   setDistributedCache,
@@ -87,6 +88,43 @@ test('distributed rate-limit bucket handles increment, decrement, window expiry,
   await resetRateLimitBucket('test-api', 'ip-1', { isDbReady: offline });
   const rReset = await incrementRateLimitBucket('test-api', 'ip-1', 10_000, { nowMs: t0 + 11_500, isDbReady: offline });
   assert.equal(rReset.totalHits, 1);
+});
+
+test('rate-limit store supports logged fail-open fallback and fail-closed 503 errors', async () => {
+  resetInMemoryDistributedStores();
+  const logs = [];
+  const logger = {
+    warn: (record) => logs.push(JSON.parse(record)),
+    error: (record) => logs.push(JSON.parse(record)),
+  };
+
+  const fallback = await incrementRateLimitBucket('fail-open-test', 'user-1', 60_000, {
+    isDbReady: () => false,
+    logger,
+  });
+  assert.equal(fallback.source, 'memory');
+  assert.equal(logs[0].event, 'rate_limit_store_unavailable');
+  assert.equal(logs[0].level, 'warn');
+  assert.equal(logs[0].failureMode, 'fail-open');
+
+  await assert.rejects(
+    () => incrementRateLimitBucket('fail-closed-test', 'user-1', 60_000, {
+      isDbReady: () => true,
+      model: {
+        findOneAndUpdate() {
+          return { lean: async () => { throw new Error('Mongo unavailable'); } };
+        },
+      },
+      failureMode: 'fail-closed',
+      logger,
+    }),
+    (error) => error instanceof RateLimitStoreUnavailableError
+      && error.statusCode === 503
+      && error.code === 'RATE_LIMIT_STORE_UNAVAILABLE',
+  );
+  assert.equal(logs[1].level, 'error');
+  assert.equal(logs[1].failureMode, 'fail-closed');
+  assert.equal(logs[1].errorName, 'Error');
 });
 
 test('distributed MongoDB path uses atomic findOneAndUpdate and handles E11000 concurrent upsert race', async () => {

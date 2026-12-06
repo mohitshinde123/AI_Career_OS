@@ -299,6 +299,35 @@ test('Coach blocks live cheating / OA requests with 400 LIVE_ASSESSMENT_BLOCKED 
   );
 });
 
+test('Coach service uses its own positional distributed bucket and blocks over-quota requests', async () => {
+  const { userA, models } = createCoachFixture({ aiProcessing: true });
+  let capturedArgs;
+
+  await assert.rejects(
+    () => askCareerCoach(
+      userA,
+      { message: 'What should I prioritize next?' },
+      {
+        models,
+        incrementRateLimit: async (...args) => {
+          capturedArgs = args;
+          return {
+            totalHits: 21,
+            resetTime: new Date(Date.now() + 30 * 60 * 1000),
+          };
+        },
+      },
+    ),
+    (error) => error.statusCode === 429 && error.code === 'COACH_RATE_LIMITED',
+  );
+
+  assert.equal(capturedArgs[0], 'coach-ask-service');
+  assert.equal(capturedArgs[1], String(userA._id));
+  assert.equal(capturedArgs[2], 60 * 60 * 1000);
+  assert.deepEqual(capturedArgs[3], { failureMode: 'fail-closed' });
+  assert.notEqual(capturedArgs[0], 'coach-ask-http', 'service and route counters must remain distinct');
+});
+
 test('Coach generates a concrete Day 1-7 schedule grounded in real gaps for "break it into daily tasks", injects chatHistory, and supports clearCoachMessages', async () => {
   const { userA, userB, models, messages } = createCoachFixture({ aiProcessing: true });
 

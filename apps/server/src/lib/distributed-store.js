@@ -4,6 +4,47 @@ import { RateLimitBucket } from '../models/RateLimitBucket.js';
 
 const memoryCache = new Map();
 const memoryRateBuckets = new Map();
+const rateLimitStoreFailureLogAt = new Map();
+const RATE_LIMIT_STORE_LOG_INTERVAL_MS = 60_000;
+
+export class RateLimitStoreUnavailableError extends Error {
+  constructor() {
+    super('Rate limiting is temporarily unavailable. Please try again shortly.');
+    this.name = 'RateLimitStoreUnavailableError';
+    this.statusCode = 503;
+    this.code = 'RATE_LIMIT_STORE_UNAVAILABLE';
+  }
+}
+
+function validateFailureMode(failureMode) {
+  if (failureMode !== 'fail-open' && failureMode !== 'fail-closed') {
+    throw new TypeError("failureMode must be 'fail-open' or 'fail-closed'.");
+  }
+}
+
+function reportRateLimitStoreFailure(prefix, failureMode, error, logger) {
+  const namespace = String(prefix || 'default').trim().slice(0, 80) || 'default';
+  const logKey = `${failureMode}:${namespace}`;
+  const nowMs = Date.now();
+  const lastLoggedAt = rateLimitStoreFailureLogAt.get(logKey) || 0;
+  const record = {
+    level: failureMode === 'fail-closed' ? 'error' : 'warn',
+    event: 'rate_limit_store_unavailable',
+    namespace,
+    failureMode,
+    errorName: error?.name || 'Error',
+    errorCode: error?.code,
+  };
+  if (nowMs - lastLoggedAt >= RATE_LIMIT_STORE_LOG_INTERVAL_MS) {
+    const writeLog = failureMode === 'fail-closed' ? logger?.error : logger?.warn;
+    writeLog?.call(logger, JSON.stringify(record));
+    rateLimitStoreFailureLogAt.set(logKey, nowMs);
+  }
+
+  if (failureMode === 'fail-closed') {
+    throw new RateLimitStoreUnavailableError();
+  }
+}
 
 function buildNamespacedKey(namespace, rawKey) {
   const safeNamespace = String(namespace || 'default').trim().slice(0, 80) || 'default';
@@ -26,6 +67,7 @@ function pruneExpiredMemoryEntry(store, key, nowMs) {
 export function resetInMemoryDistributedStores() {
   memoryCache.clear();
   memoryRateBuckets.clear();
+  rateLimitStoreFailureLogAt.clear();
 }
 
 /**
@@ -137,21 +179,36 @@ export async function deleteDistributedCache(
 
 /**
  * Atomic fixed-window rate-limit counter backed by MongoDB `rate_limit_buckets`
- * with automatic in-memory fallback when MongoDB is unavailable.
+ * with configurable in-memory fallback when MongoDB is unavailable.
  */
 export async function incrementRateLimitBucket(
   prefix,
   rawKey,
   windowMs,
-  { nowMs = Date.now(), isDbReady = databaseIsReady, model = RateLimitBucket } = {},
+  {
+    nowMs = Date.now(),
+    isDbReady = databaseIsReady,
+    model = RateLimitBucket,
+    failureMode = 'fail-open',
+    logger = console,
+  } = {},
 ) {
+  validateFailureMode(failureMode);
   const safePrefix = String(prefix || 'default').trim().slice(0, 80) || 'default';
   const fullKey = buildNamespacedKey(safePrefix, rawKey);
   const safeWindowMs = Math.max(1000, Number(windowMs) || 60_000);
   const nowDate = new Date(nowMs);
   const nextResetDate = new Date(nowMs + safeWindowMs);
+  let storeFailure = null;
+  let dbReady = false;
 
-  if (isDbReady()) {
+  try {
+    dbReady = Boolean(isDbReady());
+  } catch (error) {
+    storeFailure = error;
+  }
+
+  if (dbReady && !storeFailure) {
     try {
       // 1. Atomic increment on active (non-expired) bucket.
       const incremented = await model.findOneAndUpdate(
@@ -215,9 +272,15 @@ export async function incrementRateLimitBucket(
         }
         throw err;
       }
-    } catch {
-      // Fall back to process memory on transient Mongo failure.
+    } catch (error) {
+      storeFailure = error;
     }
+  } else if (!storeFailure) {
+    storeFailure = new Error('MongoDB rate-limit store is unavailable.');
+  }
+
+  if (storeFailure) {
+    reportRateLimitStoreFailure(prefix, failureMode, storeFailure, logger);
   }
 
   const existing = pruneExpiredMemoryEntry(memoryRateBuckets, fullKey, nowMs);
@@ -245,20 +308,41 @@ export async function incrementRateLimitBucket(
 export async function decrementRateLimitBucket(
   prefix,
   rawKey,
-  { nowMs = Date.now(), isDbReady = databaseIsReady, model = RateLimitBucket } = {},
+  {
+    nowMs = Date.now(),
+    isDbReady = databaseIsReady,
+    model = RateLimitBucket,
+    failureMode = 'fail-open',
+    logger = console,
+  } = {},
 ) {
+  validateFailureMode(failureMode);
   const fullKey = buildNamespacedKey(prefix, rawKey);
+  let storeFailure = null;
+  let dbReady = false;
 
-  if (isDbReady()) {
+  try {
+    dbReady = Boolean(isDbReady());
+  } catch (error) {
+    storeFailure = error;
+  }
+
+  if (dbReady && !storeFailure) {
     try {
       await model.findOneAndUpdate(
         { key: fullKey, hits: { $gt: 0 }, resetAt: { $gt: new Date(nowMs) } },
         { $inc: { hits: -1 } },
       );
       return;
-    } catch {
-      // Fall through to memory bucket if Mongo fails.
+    } catch (error) {
+      storeFailure = error;
     }
+  } else if (!storeFailure) {
+    storeFailure = new Error('MongoDB rate-limit store is unavailable.');
+  }
+
+  if (storeFailure) {
+    reportRateLimitStoreFailure(prefix, failureMode, storeFailure, logger);
   }
 
   const existing = pruneExpiredMemoryEntry(memoryRateBuckets, fullKey, nowMs);
@@ -270,17 +354,38 @@ export async function decrementRateLimitBucket(
 export async function resetRateLimitBucket(
   prefix,
   rawKey,
-  { isDbReady = databaseIsReady, model = RateLimitBucket } = {},
+  {
+    isDbReady = databaseIsReady,
+    model = RateLimitBucket,
+    failureMode = 'fail-open',
+    logger = console,
+  } = {},
 ) {
+  validateFailureMode(failureMode);
   const fullKey = buildNamespacedKey(prefix, rawKey);
   memoryRateBuckets.delete(fullKey);
 
-  if (isDbReady()) {
+  let storeFailure = null;
+  let dbReady = false;
+  try {
+    dbReady = Boolean(isDbReady());
+  } catch (error) {
+    storeFailure = error;
+  }
+
+  if (dbReady && !storeFailure) {
     try {
       await model.deleteOne({ key: fullKey });
-    } catch {
-      // Best-effort reset.
+      return;
+    } catch (error) {
+      storeFailure = error;
     }
+  } else if (!storeFailure) {
+    storeFailure = new Error('MongoDB rate-limit store is unavailable.');
+  }
+
+  if (storeFailure) {
+    reportRateLimitStoreFailure(prefix, failureMode, storeFailure, logger);
   }
 }
 
@@ -293,7 +398,10 @@ export function createDistributedRateLimitStore({
   windowMs: defaultWindowMs = 60_000,
   isDbReady = databaseIsReady,
   model = RateLimitBucket,
+  failureMode = 'fail-open',
+  logger = console,
 } = {}) {
+  validateFailureMode(failureMode);
   let effectiveWindowMs = Math.max(1000, Number(defaultWindowMs) || 60_000);
 
   return {
@@ -310,6 +418,8 @@ export function createDistributedRateLimitStore({
       const result = await incrementRateLimitBucket(prefix, key, effectiveWindowMs, {
         isDbReady,
         model,
+        failureMode,
+        logger,
       });
       return {
         totalHits: result.totalHits,
@@ -318,11 +428,11 @@ export function createDistributedRateLimitStore({
     },
 
     async decrement(key) {
-      await decrementRateLimitBucket(prefix, key, { isDbReady, model });
+      await decrementRateLimitBucket(prefix, key, { isDbReady, model, failureMode, logger });
     },
 
     async resetKey(key) {
-      await resetRateLimitBucket(prefix, key, { isDbReady, model });
+      await resetRateLimitBucket(prefix, key, { isDbReady, model, failureMode, logger });
     },
   };
 }

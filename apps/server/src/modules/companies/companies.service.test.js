@@ -20,7 +20,84 @@ import {
   serializeCompanySummary,
 } from './companies.service.js';
 import { buildDeterministicPrepPlan } from './companies.prep-plan.service.js';
-import { companiesRouter } from './companies.routes.js';
+import {
+  companiesRouter,
+  companyPrepPlanAiRateLimiter,
+  createCompanyPrepPlanRateLimiter,
+} from './companies.routes.js';
+
+test('company prep-plan AI limiter is wired before generation, isolates users, and returns Retry-After', async () => {
+  const bucketHits = new Map();
+  const testStore = {
+    localKeys: false,
+    prefix: 'company-test:',
+    init() {},
+    async increment(key) {
+      const totalHits = (bucketHits.get(key) || 0) + 1;
+      bucketHits.set(key, totalHits);
+      return { totalHits, resetTime: new Date(Date.now() + 60_000) };
+    },
+    async decrement() {},
+    async resetKey() {},
+  };
+  const limiter = createCompanyPrepPlanRateLimiter({
+    limit: 1,
+    windowMs: 60_000,
+    store: testStore,
+  });
+  const registeredRoute = companiesRouter.stack.find(
+    (layer) => layer.route?.path === '/:slug/prep-plan' && layer.route.methods.post,
+  )?.route;
+  assert.ok(registeredRoute);
+  const registeredHandlers = registeredRoute.stack.map((layer) => layer.handle);
+  assert.ok(registeredHandlers.indexOf(companyPrepPlanAiRateLimiter) >= 0);
+  assert.ok(
+    registeredHandlers.indexOf(companyPrepPlanAiRateLimiter) < registeredHandlers.length - 1,
+    'AI rate limiter must run before the prep-plan handler',
+  );
+
+  let generationCalls = 0;
+  async function send(userId) {
+    const req = {
+      app: { get: () => 0 },
+      baseUrl: '/api/v1/companies',
+      headers: {},
+      ip: '192.0.2.10',
+      method: 'POST',
+      originalUrl: '/api/v1/companies/acme/prep-plan',
+      path: '/acme/prep-plan',
+      requestId: 'req-company-limit',
+      talentBridgeUser: { _id: userId },
+      url: '/acme/prep-plan',
+    };
+    return new Promise((resolve, reject) => {
+      const res = {
+        headers: {},
+        setHeader(name, value) { this.headers[name] = value; },
+        status(code) { this.statusCode = code; return this; },
+        json(body) {
+          this.body = body;
+          return resolve(this);
+        },
+      };
+      limiter(req, res, (error) => {
+        if (error) return reject(error);
+        generationCalls += 1;
+        return resolve(res);
+      });
+    });
+  }
+
+  await send('user-1');
+  const blocked = await send('user-1');
+  await send('user-2');
+
+  assert.equal(generationCalls, 2);
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.body.error.code, 'COMPANY_PREP_PLAN_RATE_LIMITED');
+  assert.ok(Number(blocked.headers['Retry-After']) > 0);
+  assert.equal(bucketHits.size, 2, 'different authenticated users use different buckets');
+});
 
 test('COMPANY_SEED_DATA has 24-30 unique companies with hiringExperienceBands, interviewStyle, and fresher roles', () => {
   assert.ok(COMPANY_SEED_DATA.length >= 24 && COMPANY_SEED_DATA.length <= 30);

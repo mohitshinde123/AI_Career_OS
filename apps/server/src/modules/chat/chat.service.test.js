@@ -11,6 +11,11 @@ import {
 } from './chat.service.js';
 import { OFF_TOPIC_REFUSAL_REPLY } from '../../utils/careerGuidePrompt.js';
 import { STARTER_PROMPTS } from '../../utils/careerGuideChips.js';
+import {
+  chatRouter,
+  chatSendRateLimiter,
+  createChatSendRateLimiter,
+} from './chat.routes.js';
 
 function createChain(result) {
   const chain = {
@@ -91,6 +96,74 @@ function createInMemoryChatModel(initialRows = []) {
     },
   };
 }
+
+test('chat rate limiter returns standard error envelope and Retry-After before sending', async () => {
+  const bucketHits = new Map();
+  const store = {
+    localKeys: false,
+    prefix: 'chat-test:',
+    init() {},
+    async increment(key) {
+      const totalHits = (bucketHits.get(key) || 0) + 1;
+      bucketHits.set(key, totalHits);
+      return { totalHits, resetTime: new Date(Date.now() + 60_000) };
+    },
+    async decrement() {},
+    async resetKey() {},
+  };
+  const limiter = createChatSendRateLimiter({ limit: 1, store });
+  const postRoute = chatRouter.stack.find(
+    (layer) => layer.route?.path === '/' && layer.route.methods.post,
+  )?.route;
+  assert.ok(postRoute);
+  const registeredHandlers = postRoute.stack.map((layer) => layer.handle);
+  assert.ok(registeredHandlers.includes(chatSendRateLimiter));
+  assert.ok(registeredHandlers.indexOf(chatSendRateLimiter) < registeredHandlers.length - 1);
+
+  async function send(userId) {
+    const req = {
+      app: { get: () => 0 },
+      baseUrl: '/api/chat',
+      headers: {},
+      ip: '192.0.2.11',
+      method: 'POST',
+      originalUrl: '/api/chat',
+      path: '/',
+      requestId: 'req-chat-limit',
+      talentBridgeUser: { _id: userId },
+      url: '/',
+    };
+    return new Promise((resolve, reject) => {
+      const res = {
+        headers: {},
+        setHeader(name, value) { this.headers[name] = value; },
+        append(name, value) {
+          this.headers[name] = this.headers[name] ? `${this.headers[name]}, ${value}` : value;
+        },
+        status(code) { this.statusCode = code; return this; },
+        json(body) {
+          this.body = body;
+          return resolve({ res: this, passed: false });
+        },
+      };
+      limiter(req, res, (error) => {
+        if (error) return reject(error);
+        return resolve({ res, passed: true });
+      });
+    });
+  }
+
+  await send('chat-user-1');
+  const blocked = await send('chat-user-1');
+  const otherUser = await send('chat-user-2');
+
+  assert.equal(blocked.passed, false);
+  assert.equal(blocked.res.statusCode, 429);
+  assert.equal(blocked.res.body.error.code, 'CHAT_RATE_LIMITED');
+  assert.equal(typeof blocked.res.body.error.message, 'string');
+  assert.ok(Number(blocked.res.headers['Retry-After']) > 0);
+  assert.equal(otherUser.passed, true);
+});
 
 function createEmptyModels(ChatMessageModel) {
   return {
