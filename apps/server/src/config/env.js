@@ -15,6 +15,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   MONGODB_URI: z.string().trim().min(1, 'MONGODB_URI is required'),
+  TB_TEST_MONGODB_URI: z.string().trim().optional().default(''),
   CLERK_SECRET_KEY: z.string().trim().optional().default(''),
   CLERK_PUBLISHABLE_KEY: z.string().trim().optional().default(''),
   CLERK_WEBHOOK_SECRET: z.string().trim().optional().default(''),
