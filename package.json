@@ -17,7 +17,8 @@
     "start": "npm run start --workspace apps/server",
     "build": "npm run build --workspace apps/client",
     "lint": "npm run check:server",
-    "test": "node apps/server/scripts/run-hermetic-tests.mjs --all",
+    "test": "node apps/server/scripts/run-hermetic-tests.mjs --all --integration",
+    "test:unit": "node apps/server/scripts/run-hermetic-tests.mjs --all",
     "check:server": "npm run check --workspace apps/server",
     "check": "npm run check:server && npm run build"
   },

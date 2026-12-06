@@ -208,7 +208,8 @@ Run root commands from the repository root. Workspace commands can also be run w
 | `npm run dev` | Starts the API and Vite client together. |
 | `npm run start` | Starts the API server. |
 | `npm run build` | Builds the client to `apps/client/dist`. |
-| `npm test` | Runs hermetic server and client tests; integration-directory tests are excluded. |
+| `npm test` | Runs the full server and client suite, including database integration tests. |
+| `npm run test:unit` | Runs hermetic server and client tests without requiring MongoDB. |
 | `npm run check:server` | Runs the server syntax checker. |
 | `npm run lint` | Alias for `npm run check:server`; no separate lint-rule suite is configured. |
 | `npm run check` | Runs the server syntax check followed by the client build. |
@@ -262,13 +263,21 @@ The paths in the table are relative to `/api/v1`, except `/api/chat` and the Cle
 
 ## Testing
 
-Run the hermetic server and client test suites:
+Run the full server and client test suites, including database integration tests:
 
 ```sh
 npm test
 ```
 
-The root test command invokes `apps/server/scripts/run-hermetic-tests.mjs --all`. It discovers `.test.js` and `.test.mjs` files in server source, `apps/server/test`, and client source, while explicitly skipping `apps/server/test/integration/`.
+The full suite requires a local test MongoDB. The database integration tests require `NODE_ENV=development`, `TB_TEST_MONGODB_URI` and `MONGODB_URI` pointing to the `test` database, `TB_EXPECTED_DB_NAME=test`, and the explicit `TB_ALLOW_DEV_DB_LIFECYCLE_TESTS=YES_I_ACCEPT_SCOPED_WRITES` and `TB_ALLOW_DEV_DB_PROJECT_TESTS=YES_I_ACCEPT_SCOPED_WRITES` confirmations.
+
+Run the hermetic server and client tests without MongoDB:
+
+```sh
+npm run test:unit
+```
+
+The root `test:unit` command discovers `.test.js` and `.test.mjs` files in server source, `apps/server/test`, and client source, excluding the database integration tests.
 
 Run only the server hermetic tests:
 
@@ -276,7 +285,7 @@ Run only the server hermetic tests:
 npm run test --workspace apps/server
 ```
 
-Run both lifecycle integration tests after setting `TB_TEST_MONGODB_URI` to a dedicated test database:
+Run both lifecycle integration tests after setting the database integration environment variables above:
 
 ```sh
 node --test apps/server/test/integration/career-goal.lifecycle.test.js apps/server/test/integration/roadmap.lifecycle.test.js

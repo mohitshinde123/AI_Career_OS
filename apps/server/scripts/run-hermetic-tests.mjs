@@ -9,6 +9,7 @@ const serverDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(serverDir, '../..');
 
 const includeClient = process.argv.includes('--all');
+const includeIntegration = process.argv.includes('--integration');
 const IGNORED_DIRS = new Set(['node_modules', 'dist', 'build', '.git', 'coverage']);
 const INTEGRATION_DIR = path.join(serverDir, 'test', 'integration');
 
@@ -26,11 +27,15 @@ function collectTestFiles(dirPath, acc = []) {
     }
     const fullPath = path.join(dirPath, entry.name);
     if (entry.isDirectory()) {
-      if (path.resolve(fullPath) === path.resolve(INTEGRATION_DIR)) {
+      if (!includeIntegration && path.resolve(fullPath) === path.resolve(INTEGRATION_DIR)) {
         continue;
       }
       collectTestFiles(fullPath, acc);
-    } else if (entry.isFile() && (entry.name.endsWith('.test.js') || entry.name.endsWith('.test.mjs'))) {
+    } else if (
+      entry.isFile()
+      && (entry.name.endsWith('.test.js') || entry.name.endsWith('.test.mjs'))
+      && (includeIntegration || !entry.name.endsWith('.integration.test.js'))
+    ) {
       acc.push(fullPath);
     }
   }
@@ -62,9 +67,13 @@ if (testFiles.length === 0) {
   process.exit(1);
 }
 
-console.log(`[run-hermetic-tests] Executing ${testFiles.length} hermetic test files (${includeClient ? 'server + client' : 'server only'})...`);
+const suites = [includeClient ? 'server + client' : 'server'];
+if (includeIntegration) {
+  suites.push('DB integration');
+}
+console.log(`[run-hermetic-tests] Executing ${testFiles.length} test files (${suites.join(' + ')})...`);
 
-const result = spawnSync(process.execPath, ['--test', ...testFiles], {
+const result = spawnSync(process.execPath, ['--experimental-test-module-mocks', '--test', ...testFiles], {
   cwd: repoRoot,
   stdio: 'inherit',
   env: process.env,

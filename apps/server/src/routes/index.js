@@ -267,6 +267,20 @@ import {
   upsertProofDossierForUser,
   verifyGitHubRepoReceipt,
 } from '../modules/proof-dossiers/proof-dossier.service.js';
+import {
+  createProjectSchema,
+  projectIdSchema,
+  projectListQuerySchema,
+  transitionProjectStatusSchema,
+  updateProjectSchema,
+} from '../modules/projects/project.schemas.js';
+import {
+  createProject,
+  getProjectById,
+  listProjects,
+  transitionProjectStatus,
+  updateProject,
+} from '../modules/projects/project.service.js';
 import { companiesRouter } from '../modules/companies/companies.routes.js';
 
 export const apiRouter = Router();
@@ -491,6 +505,38 @@ apiRouter.get('/health/ready', asyncRoute(async (_req, res) => {
     dependencies: { database: ready ? 'connected' : 'unavailable' },
     ...(catalog ? { catalog } : {}),
   }));
+}));
+
+apiRouter.get('/projects', requireAuth, asyncRoute(async (req, res) => {
+  const query = projectListQuerySchema.parse(req.query);
+  const result = await listProjects(req.talentBridgeUser, query);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/projects', requireAuth, asyncRoute(async (req, res) => {
+  const input = createProjectSchema.parse(req.body);
+  const result = await createProject(req.talentBridgeUser, input);
+  res.status(201).json(ok(result));
+}));
+
+apiRouter.get('/projects/:projectId', requireAuth, asyncRoute(async (req, res) => {
+  const projectId = projectIdSchema.parse(req.params.projectId);
+  const result = await getProjectById(req.talentBridgeUser, projectId);
+  res.json(ok(result));
+}));
+
+apiRouter.patch('/projects/:projectId', requireAuth, asyncRoute(async (req, res) => {
+  const projectId = projectIdSchema.parse(req.params.projectId);
+  const input = updateProjectSchema.parse(req.body);
+  const result = await updateProject(req.talentBridgeUser, projectId, input);
+  res.json(ok(result));
+}));
+
+apiRouter.post('/projects/:projectId/status', requireAuth, asyncRoute(async (req, res) => {
+  const projectId = projectIdSchema.parse(req.params.projectId);
+  const input = transitionProjectStatusSchema.parse(req.body);
+  const result = await transitionProjectStatus(req.talentBridgeUser, projectId, input);
+  res.json(ok(result));
 }));
 
 // Phase 1 account and profile endpoints.
