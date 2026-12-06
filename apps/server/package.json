@@ -17,7 +17,7 @@
     "verify:role-path:full-stack-v1": "node src/scripts/verify-full-stack-developer-v1-publication.js"
   },
   "dependencies": {
-    "@talentbridge/contracts": "0.1.0",
+    "@talentbridge/contracts": "1.0.0",
     "@clerk/express": "^2.1.79",
     "@google/genai": "2.32.0",
     "cors": "^2.8.5",
