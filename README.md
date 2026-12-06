@@ -7,6 +7,12 @@
 TalentBridge is a career-development platform that brings career discovery, role roadmaps, resume tools, project evidence, interview practice, coaching, and job matching into one workspace.
 
 <p>
+  <a href="https://ai-career-os-ten.vercel.app/" target="_blank" rel="noopener noreferrer">
+    <strong>🌐 View Live Project</strong>
+  </a>
+</p>
+
+<p>
   <img src="https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" />
