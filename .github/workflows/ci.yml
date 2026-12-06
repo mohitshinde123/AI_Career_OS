@@ -12,6 +12,8 @@ permissions:
 jobs:
   check-and-unit:
     runs-on: ubuntu-latest
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/talentbridge_unit_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,6 +38,7 @@ jobs:
           --health-retries 5
     env:
       NODE_ENV: development
+      MONGODB_URI: mongodb://127.0.0.1:27017/test
       TB_TEST_MONGODB_URI: mongodb://127.0.0.1:27017/test
       TB_EXPECTED_DB_NAME: test
       TB_ALLOW_DEV_DB_PROJECT_TESTS: YES_I_ACCEPT_SCOPED_WRITES
