@@ -8,11 +8,7 @@ TalentBridge is a career-development platform that brings career discovery, role
 
 <p>
   <a href="https://ai-career-os-ten.vercel.app/" target="_blank" rel="noopener noreferrer">
-<<<<<<< HEAD
-    <strong>🌐 View Live Project</strong>
-=======
     <strong>🌐 Live Demo- TalentBridge</strong>
->>>>>>> 48b691a (README update with ScreenShots)
   </a>
 </p>
 
